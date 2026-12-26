@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniDeck</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2314181c'/%3E%3Cpath d='M16 2v11' stroke='%236cbcff' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f2545b'/%3E%3C/svg%3E">
+<style>:root{
+  color-scheme:light dark;
+  --plate:#c5cacd;--plate2:#d6dadc;--edge:#a4abb0;--ink:#181c20;--soft:#474f56;--rub:#eceeef;--rubink:#23292e;
+  --lit:#d3262f;--litink:#fff;--knob:#2a3036;--knobtip:#fff;--glass:#17202b;--glassink:#e8eef3;--glasssoft:#93a3b1;
+  --a:#0f5fb0;--b:#94500a;--focus:#0f5fb0;--row:#e4e7e9;--sel:#23303c;--selink:#fff;
+}
+:root.night{
+  color-scheme:dark;
+  --plate:#2c3238;--plate2:#363d44;--edge:#4c555d;--ink:#eef1f3;--soft:#aab4bc;--rub:#454d55;--rubink:#eef1f3;
+  --lit:#f2545b;--litink:#1b0a0b;--knob:#12161a;--knobtip:#eef1f3;--glass:#141b24;
+  --a:#6cbcff;--b:#ffb454;--focus:#9fd3ff;--row:#30373e;--sel:#e3e8ec;--selink:#14191e;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--plate);color:var(--ink);font:14px/1.35 Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",Roboto,Arial,sans-serif;font-stretch:90%;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+#app{display:grid;grid-template-rows:auto clamp(112px,19vh,230px) auto minmax(176px,1fr);height:100vh;min-height:680px}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:8px;padding:6px 12px}
+.bar h1{font-size:19px;font-weight:600;margin:0 10px 0 0;letter-spacing:-.01em}
+.grow{flex:1}
+.t{border:1px solid var(--edge);background:var(--plate2);border-radius:5px;padding:4px 11px;min-height:30px;white-space:nowrap}
+.t:hover{border-color:var(--soft)}
+.t.strong{background:var(--ink);color:var(--plate);border-color:var(--ink)}
+.t.rec{background:var(--lit);color:var(--litink);border-color:var(--lit)}
+#link{display:flex;align-items:center;gap:8px}
+#link i{width:9px;height:9px;border-radius:50%;background:var(--edge);box-shadow:0 0 0 1px var(--soft)}
+#link.up i{background:#26b15b;box-shadow:none}
+#link.act i{background:#8ff0b0}
+#sig{color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* waves */
+.waves{position:relative;background:var(--glass)}
+.waves canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.waves .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px}
+.waves .zoom button{width:28px;height:28px;border:1px solid #44546266;background:#223040;color:var(--glassink);border-radius:4px;font-size:16px;line-height:1}
+
+/* decks */
+.decks{display:grid;grid-template-columns:minmax(0,1fr) 292px minmax(0,1fr);gap:0 14px;padding:8px 12px}
+.deck{display:grid;gap:6px;grid-template-rows:auto 32px auto auto;border-radius:6px;position:relative}
+.deck.drop{outline:3px dashed var(--c);outline-offset:3px}
+.deck[data-d="0"]{--c:var(--a)}.deck[data-d="1"]{--c:var(--b)}
+.info{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:0 12px;align-items:end;height:40px}
+.info .id{font-size:34px;line-height:38px;font-weight:700;color:var(--c)}
+.info .ti{line-height:1.2}
+.info .ti b,.info .ti span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info .ti b{font-size:16px;font-weight:600}.info .ti span{color:var(--soft);font-size:13px}
+.num{font-variant-numeric:tabular-nums;text-align:right;line-height:1.15}
+.num b{display:block;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.num span{display:block;color:var(--soft);font-size:12.5px}
+.num.end b{color:var(--lit)}
+.over{position:relative;background:var(--glass);border-radius:4px;overflow:hidden;cursor:pointer}
+.over canvas{position:absolute;inset:0;width:100%;height:100%}
+.over .ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;left:0}
+.over .done{position:absolute;inset:0 auto 0 0;width:0;background:#0009}
+.over .mk{position:absolute;top:0;width:0;border:5px solid transparent;border-top-color:#fff;margin-left:-5px}
+.over .lp{position:absolute;top:0;bottom:0;background:#3fdc8144}
+.over .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--glasssoft);font-size:13px}
+
+.body{padding-top:3px;display:grid;grid-template-columns:62px 68px 68px minmax(0,1fr);gap:0 10px}
+.deck[data-d="1"] .body{grid-template-columns:minmax(0,1fr) 68px 68px 62px}
+.deck[data-d="1"] .wheel{order:-1}
+.col{display:flex;flex-direction:column;gap:5px;align-items:stretch}
+
+/* rubber buttons: they light up exactly when the light on the deck does */
+.k{border:1px solid var(--edge);border-bottom-width:2px;background:var(--rub);color:var(--rubink);border-radius:4px;min-height:25px;padding:1px 4px;font-size:13px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:none}
+.k:active,.k.dn{transform:translateY(1px);border-bottom-width:1px;margin-bottom:1px}
+.k.on{background:var(--lit);border-color:var(--lit);color:var(--litink)}
+.k.big{min-height:40px;font-size:16px;font-weight:600}
+
+.knob{display:grid;justify-items:center;gap:0;font-size:12px;color:var(--soft);cursor:ns-resize;touch-action:none;position:relative;line-height:1.15}
+.knob i{width:33px;height:33px;border-radius:50%;background:var(--knob);position:relative;display:block;transform:rotate(calc(-135deg + 270deg*var(--v,.5)));box-shadow:0 0 0 3px color-mix(in srgb,var(--edge) 55%,transparent)}
+.knob i::after{content:"";position:absolute;left:50%;top:2px;width:3px;height:12px;margin-left:-1.5px;border-radius:2px;background:var(--knobtip)}
+.knob span{margin-top:4px;white-space:nowrap}
+.knob.kill i{box-shadow:0 0 0 3px var(--lit)}
+.knob:focus-visible i{outline:2px solid var(--focus);outline-offset:4px}.knob:focus-visible{outline:none}
+
+.fader{position:relative;touch-action:none;cursor:ns-resize;flex:1;min-height:84px}
+.fader::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:var(--knob)}
+.fader u{position:absolute;left:50%;width:34px;height:15px;margin:-7.5px 0 0 -17px;border-radius:3px;background:linear-gradient(var(--rub) 42%,var(--ink) 42% 58%,var(--rub) 58%);border:1px solid var(--soft);top:calc(7.5px + (100% - 15px)*(1 - var(--v,.5)))}
+.fader.pit u{top:calc(7.5px + (100% - 15px)*var(--v,.5))}
+.fader.pit::after{content:"";position:absolute;left:2px;right:2px;top:50%;height:1px;background:var(--soft)}
+.fader .want{position:absolute;left:0;width:0;border:5px solid transparent;border-left-color:var(--lit);margin-top:-5px}
+.fader.h{height:30px;min-height:30px;cursor:ew-resize;flex:none}
+.fader.h::before{left:0;right:0;top:50%;bottom:auto;width:auto;height:4px;margin:-2px 0 0}
+.fader.h u{top:0;height:30px;width:17px;margin:0 0 0 -8.5px;left:calc(8.5px + (100% - 17px)*var(--v,.5));background:linear-gradient(90deg,var(--rub) 42%,var(--ink) 42% 58%,var(--rub) 58%)}
+
+.wheel{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,.72fr);gap:10px;align-items:center}
+.jog{position:relative;aspect-ratio:1;width:100%;max-width:176px;justify-self:center;border-radius:50%;background:#14181c;cursor:grab;touch-action:none;box-shadow:0 0 0 4px var(--plate2),0 0 0 5px var(--edge)}
+.jog .rot{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#20262b 0 3deg,#14181c 3deg 7.5deg)}
+.jog .rot::before{content:"";position:absolute;inset:11%;border-radius:50%;background:#1c2227}
+.jog .rot::after{content:"";position:absolute;left:50%;top:2%;width:4px;height:36%;margin-left:-2px;background:var(--c);border-radius:2px}
+.jog .mid{position:absolute;inset:30%;border-radius:50%;background:#0f1215;display:grid;place-content:center;text-align:center;color:#eef1f3;font-size:12.5px;line-height:1.2;pointer-events:none}
+.pads{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.pads .k{min-height:27px}.pads .w{grid-column:1/-1}
+.pads .hot.on{background:var(--c);border-color:var(--c);color:var(--plate)}
+.trans{display:grid;grid-template-columns:.7fr 1fr 1fr 1.5fr;gap:6px}
+.deck[data-d="1"] .trans{grid-template-columns:1fr 1fr 1.5fr .7fr}
+.deck[data-d="1"] .trans .ld{order:9}
+
+/* mixer */
+.mix{display:grid;grid-template-rows:1fr auto;gap:8px;background:var(--plate2);border-radius:6px;padding:8px 10px}
+.mixc{display:grid;grid-template-columns:52px 44px 1fr 44px 52px;gap:4px}
+.mixc .col{justify-content:space-between}
+.ch{display:grid;grid-template-columns:1fr 6px;gap:2px}
+.vu{background:var(--glass);border-radius:2px;position:relative;overflow:hidden}
+.vu i{position:absolute;inset:0;background:linear-gradient(0deg,#2bb673 0 62%,#f0c43c 62% 86%,#f2545b 86%);clip-path:inset(calc(100% - 100%*var(--l,0)) 0 0 0)}
+.xf{display:grid;grid-template-columns:16px 1fr 16px;gap:6px;align-items:center;font-weight:700}
+.xf span:first-child{color:var(--a)}.xf span:last-child{color:var(--b);text-align:right}
+.mvu{display:grid;grid-template-columns:5px 5px;gap:3px;justify-content:center;height:46px}
+
+/* library */
+.lib{display:grid;grid-template-columns:210px minmax(0,1fr);border-top:1px solid var(--edge);min-height:0}
+.fold{overflow:auto;padding:8px 0;background:var(--plate)}
+.fold button{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold button.cur{background:var(--row);font-weight:600}
+.lib.dir .fold button.cur{background:var(--sel);color:var(--selink)}
+.list{display:grid;grid-template-rows:auto auto 1fr;min-height:0;background:var(--plate2)}
+.tools{display:flex;gap:8px;padding:6px 12px 4px;align-items:center}
+.tools input{flex:1;max-width:320px;height:30px;border:1px solid var(--edge);border-radius:5px;background:var(--row);padding:0 10px;user-select:text;-webkit-user-select:text}
+.tools input::placeholder{color:var(--soft)}
+.tools .cnt{color:var(--soft);font-size:13px}
+.r{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 64px 60px;gap:12px;padding:0 12px;align-items:center;height:27px}
+.r>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r>:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.hd{color:var(--soft);font-size:13px;height:24px;border-bottom:1px solid var(--edge)}
+.hd button{border:0;background:none;padding:0;text-align:inherit;color:inherit}
+.hd button[aria-pressed=true]{color:var(--ink);font-weight:600}
+#rows{overflow:auto;position:relative;outline:none}
+#rows .in{position:relative}
+#rows .r{position:absolute;left:0;right:0}
+#rows .r.sel{background:var(--row)}
+.lib:not(.dir) #rows .r.sel{background:var(--sel);color:var(--selink)}
+#rows .r.pl{color:var(--soft)}
+.lib:not(.dir) #rows .r.sel.pl{color:var(--selink)}
+.empty{padding:18px 12px;max-width:60ch;user-select:text}
+.empty p{margin:0 0 10px}
+
+/* dialogs */
+dialog{border:1px solid var(--edge);border-radius:8px;background:var(--plate2);color:var(--ink);padding:0;width:min(660px,94vw);max-height:90vh;box-shadow:0 18px 60px #0007}
+dialog::backdrop{background:#0b1016b0}
+.dlg{padding:20px 24px 22px;font-size:15.5px;line-height:1.5;user-select:text;-webkit-user-select:text}
+.dlg h2{font-size:23px;line-height:1.2;margin:0 0 10px;font-weight:600}
+.dlg h3{font-size:17px;margin:18px 0 4px;font-weight:600}
+.dlg p{margin:0 0 10px;max-width:68ch}
+.dlg ol,.dlg ul{margin:0 0 10px;padding-left:22px}.dlg li{margin:3px 0}
+.dlg .acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.dlg .t{min-height:38px;padding:6px 16px}
+.dlg label.f{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 12px;align-items:center;margin:9px 0}
+.dlg select{height:36px;border:1px solid var(--edge);border-radius:5px;background:var(--row);padding:0 8px;width:100%}
+.dlg .c{display:flex;gap:10px;align-items:flex-start;margin:9px 0}
+.dlg input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;accent-color:var(--a);flex:none}
+.dlg input[type=range]{width:100%;accent-color:var(--a)}
+.dlg .bad{border-left:4px solid var(--lit);padding:6px 12px;background:var(--row)}
+.dlg .good{border-left:4px solid #26b15b;padding:6px 12px;background:var(--row)}
+.dlg table{border-collapse:collapse;width:100%;font-size:14.5px}
+.dlg td{padding:5px 10px 5px 0;border-top:1px solid var(--edge);vertical-align:top}
+.dlg td:first-child{font-weight:600;white-space:nowrap}
+.dlg pre{background:var(--glass);color:var(--glassink);padding:10px 12px;border-radius:5px;white-space:pre-wrap;font:13px/1.45 Consolas,monospace;max-height:180px;overflow:auto;margin:6px 0}
+.dlg details{margin:10px 0}.dlg summary{cursor:pointer;font-weight:600}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--sel);color:var(--selink);padding:9px 18px;border-radius:6px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .15s;max-width:92vw;z-index:9}
+#toast.show{opacity:1}
+
+/* teaching a control */
+body.learn [data-c]{outline:2px dashed var(--focus);outline-offset:1px;cursor:crosshair!important}
+body.learn [data-c].tgt{outline:3px solid var(--lit)}
+#warn{display:flex;gap:12px;align-items:center;background:var(--lit);color:var(--litink);padding:6px 12px;font-size:15px}
+#warn .t{color:var(--ink)}
+.dlg .big{font-size:21px;line-height:1.35}
+.dlg .wait{border-left:4px solid var(--focus);padding:6px 12px;background:var(--row)}
+.tick{display:flex;flex-wrap:wrap;gap:5px;font-size:14px}
+.tick span{border:1px solid var(--edge);border-radius:4px;padding:2px 8px}
+.tick .ok{background:#1f8f4a;border-color:#1f8f4a;color:#fff}
+#teach{display:flex;gap:12px;align-items:center;background:var(--sel);color:var(--selink);padding:6px 12px}
+@media(max-width:1180px){.decks{grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);gap:0 8px;padding:8px}.body,.deck[data-d="1"] .body{gap:0 6px}.wheel{grid-template-columns:1fr;gap:8px}.jog{max-width:120px}.pads{grid-template-columns:repeat(4,1fr)}.pads .w{grid-column:span 2}.info .ti span{display:none}}
+@media(max-width:900px){#app{height:auto;min-height:100vh}.decks{grid-template-columns:1fr}.mix{order:3}.lib{grid-template-columns:1fr;grid-template-rows:auto 320px}.fold{display:flex;overflow:auto}.fold button{width:auto}.bar{flex-wrap:wrap}.waves{height:150px}#app{grid-template-rows:auto 150px auto auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div>
+    <header class="bar">
+      <h1>OmniDeck</h1>
+      <button class="t" id="link"><i></i><span id="linkt">Connect deck</span></button>
+      <span id="sig" aria-live="off"></span>
+      <span class="grow"></span>
+      <button class="t" id="bsound">Sound outputs</button>
+      <button class="t" id="brec">Record</button>
+      <button class="t" id="bset">Settings</button>
+      <button class="t" id="bhelp">What does what</button>
+      <button class="t" id="btheme">Day / night</button>
+    </header>
+    <div id="warn" role="alert" hidden><span id="warnt"></span><span class="grow"></span><button class="t" id="warnb">Play through the computer now</button></div>
+    <div id="teach" hidden><span id="teacht"></span><span class="grow"></span><button class="t" id="teachr">Reset to factory layout</button><button class="t" id="teachx">Done</button></div>
+  </div>
+  <section class="waves" aria-label="Scrolling waveforms of both decks"><canvas id="wave"></canvas><div class="zoom"><button id="zo" aria-label="Show more time">&minus;</button><button id="zi" aria-label="Zoom in">+</button></div></section>
+  <main class="decks" id="decks"></main>
+  <section class="lib" id="lib">
+    <nav class="fold" id="fold" aria-label="Folders"></nav>
+    <div class="list">
+      <div class="tools">
+        <button class="t" id="badd">Add music folder</button>
+        <button class="t" id="baddf">Add files</button>
+        <input id="q" type="search" placeholder="Search title or artist" aria-label="Search title or artist">
+        <button class="t" id="bbpm">Find all BPMs</button>
+        <span class="cnt" id="cnt"></span>
+      </div>
+      <div class="r hd" id="hd"><button data-s="title">Title</button><button data-s="artist">Artist</button><button data-s="bpm">BPM</button><button data-s="dur">Time</button></div>
+      <div id="rows" tabindex="0" role="listbox" aria-label="Tracks"><div class="in"></div></div>
+    </div>
+  </section>
+</div>
+<input type="file" id="ff" multiple accept="audio/*,.mp3,.flac,.wav,.ogg,.opus,.m4a,.aac" hidden>
+<input type="file" id="fd" webkitdirectory multiple hidden>
+<dialog id="dlg"><div class="dlg" id="dlgc"></div></dialog>
+<div id="toast" role="status"></div>
+<audio id="phones" hidden></audio>
+<script type="text/plain" id="src-engine">/* OmniDeck sound engine: runs in the browser's audio thread. Two decks, mixer, effects, headphone bus. */
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const BLOCK = 128;
+
+/* Interpolated read (Hermite), silent outside the track */
+function rd(a, len, p) {
+  const i = Math.floor(p);
+  if (i < 1 || i >= len - 2) return i >= 0 && i < len ? a[i] : 0;
+  const f = p - i, y0 = a[i - 1], y1 = a[i], y2 = a[i + 1], y3 = a[i + 2];
+  const c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+  return ((c3 * f + c2) * f + c1) * f + y1;
+}
+
+/* Stereo biquad */
+class BQ {
+  constructor() { this.b0 = 1; this.b1 = this.b2 = this.a1 = this.a2 = 0; this.z = new Float64Array(4); }
+  set(type, fc, q, sr) {
+    const w = 2 * Math.PI * fc / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+    let b0, b1, b2;
+    if (type === 'lp') { b0 = b2 = (1 - c) / 2; b1 = 1 - c; }
+    else if (type === 'hp') { b0 = b2 = (1 + c) / 2; b1 = -(1 + c); }
+    else { b0 = 1 - al; b1 = -2 * c; b2 = 1 + al; } /* all-pass */
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0;
+    return this;
+  }
+  l(x) { const z = this.z, y = this.b0 * x + z[0]; z[0] = this.b1 * x - this.a1 * y + z[1]; z[1] = this.b2 * x - this.a2 * y; return y; }
+  r(x) { const z = this.z, y = this.b0 * x + z[2]; z[2] = this.b1 * x - this.a1 * y + z[3]; z[3] = this.b2 * x - this.a2 * y; return y; }
+}
+
+const ECHO_BEATS = [0.25, 0.5, 0.75, 1, 2];
+const GATE_BEATS = [1, 0.5, 0.25, 0.125];
+
+/* One effect unit per deck. type: 0 echo, 1 flanger, 2 reverb, 3 gate, 4 crush */
+class FX {
+  constructor(sr) {
+    this.sr = sr; this.type = 0; this.on = false; this.amt = 0.5; this.par = 0.5;
+    this.n = Math.ceil(sr * 4); this.dl = new Float32Array(this.n); this.dr = new Float32Array(this.n);
+    this.w = 0; this.send = 0; this.tail = 0; this.dt = sr * 0.25; this.lfo = 0; this.g = 1; this.mix = 0;
+    this.hl = this.hr = 0; this.hold = 0; this.sl = this.sr2 = 0;
+    const k = sr / 44100;
+    this.comb = [1116, 1188, 1277, 1356, 1422, 1491].map((n) => ({ a: new Float32Array(Math.round(n * k)), b: new Float32Array(Math.round((n + 23) * k)), i: 0, j: 0, la: 0, lb: 0 }));
+    this.ap = [556, 441, 225].map((n) => ({ a: new Float32Array(Math.round(n * k)), b: new Float32Array(Math.round((n + 23) * k)), i: 0, j: 0 }));
+  }
+  clear() { this.dl.fill(0); this.dr.fill(0); this.tail = 0; this.comb.forEach((c) => { c.a.fill(0); c.b.fill(0); c.la = c.lb = 0; }); this.ap.forEach((c) => { c.a.fill(0); c.b.fill(0); }); }
+  run(L, R, n, beat, phase, inc) {
+    const tgt = this.on ? 1 : 0;
+    if (!this.on && this.send < 1e-4 && this.tail <= 0) { this.send = 0; return; }
+    if (this.on) this.tail = this.sr * 8; else this.tail -= n;
+    const sm = 1 - Math.exp(-1 / (0.006 * this.sr)), N = this.n, amt = this.amt, par = this.par;
+    if (this.type === 0) {
+      let want = ECHO_BEATS[Math.min(4, Math.floor(par * 5))] * beat;
+      while (want > N - 4) want /= 2;
+      const fb = 0.3 + 0.45 * amt, wet = 0.95 * amt;
+      if (Math.abs(this.dt - want) > beat * 4) this.dt = want;
+      for (let i = 0; i < n; i++) {
+        this.send += (tgt - this.send) * sm; this.dt += (want - this.dt) * 0.0006;
+        const p = this.w - this.dt, q = p < 0 ? p + N : p, a = Math.floor(q), f = q - a, b = a + 1 >= N ? 0 : a + 1;
+        const eL = this.dl[a] + (this.dl[b] - this.dl[a]) * f, eR = this.dr[a] + (this.dr[b] - this.dr[a]) * f;
+        this.hl += (eL - this.hl) * 0.02; this.hr += (eR - this.hr) * 0.02;
+        this.dl[this.w] = L[i] * this.send + (eL - this.hl * 0.7) * fb; this.dr[this.w] = R[i] * this.send + (eR - this.hr * 0.7) * fb;
+        if (++this.w >= N) this.w = 0;
+        L[i] += eL * wet; R[i] += eR * wet;
+      }
+    } else if (this.type === 1) {
+      const rate = 0.05 * Math.pow(40, par) / this.sr, fb = 0.35 + 0.4 * amt;
+      for (let i = 0; i < n; i++) {
+        this.send += (tgt - this.send) * sm; this.lfo += rate; if (this.lfo > 1) this.lfo -= 1;
+        const s = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.lfo), d = (0.0004 + 0.0055 * s) * this.sr;
+        const p = this.w - d, q = p < 0 ? p + N : p, a = Math.floor(q), f = q - a, b = a + 1 >= N ? 0 : a + 1;
+        const eL = this.dl[a] + (this.dl[b] - this.dl[a]) * f, eR = this.dr[a] + (this.dr[b] - this.dr[a]) * f;
+        this.dl[this.w] = L[i] + eL * fb; this.dr[this.w] = R[i] + eR * fb;
+        if (++this.w >= N) this.w = 0;
+        const m = this.send * amt; L[i] = (L[i] + eL * m) / (1 + 0.45 * m); R[i] = (R[i] + eR * m) / (1 + 0.45 * m);
+      }
+    } else if (this.type === 2) {
+      const fb = 0.72 + 0.25 * par, wet = amt * 0.8;
+      for (let i = 0; i < n; i++) {
+        this.send += (tgt - this.send) * sm;
+        const x = (L[i] + R[i]) * 0.06 * this.send + 1e-20; let a = 0, b = 0;
+        for (const c of this.comb) {
+          const ya = c.a[c.i], yb = c.b[c.j]; a += ya; b += yb;
+          c.la += (ya - c.la) * 0.7; c.lb += (yb - c.lb) * 0.7;
+          c.a[c.i] = x + c.la * fb; c.b[c.j] = x + c.lb * fb;
+          if (++c.i >= c.a.length) c.i = 0; if (++c.j >= c.b.length) c.j = 0;
+        }
+        for (const c of this.ap) {
+          const ya = c.a[c.i], yb = c.b[c.j]; const oa = ya - a, ob = yb - b;
+          c.a[c.i] = a + ya * 0.5; c.b[c.j] = b + yb * 0.5; a = oa; b = ob;
+          if (++c.i >= c.a.length) c.i = 0; if (++c.j >= c.b.length) c.j = 0;
+        }
+        const d = 1 - 0.35 * amt * this.send; L[i] = L[i] * d + a * wet; R[i] = R[i] * d + b * wet;
+      }
+    } else if (this.type === 3) {
+      const div = GATE_BEATS[Math.min(3, Math.floor(par * 4))];
+      for (let i = 0; i < n; i++) {
+        this.send += (tgt - this.send) * sm;
+        const ph = ((phase + inc * i) / div) % 1, open = (ph < 0 ? ph + 1 : ph) < 0.5 ? 1 : 1 - amt;
+        this.g += (open - this.g) * 0.008; const m = 1 + (this.g - 1) * this.send;
+        L[i] *= m; R[i] *= m;
+      }
+    } else {
+      const step = 1 + Math.floor(Math.pow(par, 2) * 30), q = Math.pow(2, 12 - 9 * amt);
+      for (let i = 0; i < n; i++) {
+        this.send += (tgt - this.send) * sm;
+        if (++this.hold >= step) { this.hold = 0; this.sl = Math.round(L[i] * q) / q; this.sr2 = Math.round(R[i] * q) / q; }
+        const m = this.send * Math.min(1, amt * 1.6); L[i] += (this.sl - L[i]) * m; R[i] += (this.sr2 - R[i]) * m;
+      }
+    }
+  }
+}
+
+class Deck {
+  constructor(sr, id, post) {
+    this.sr = sr; this.id = id; this.post = post;
+    this.L = this.R = null; this.len = 0; this.pos = 0; this.rate = 0; this.pitch = 1; this.bend = 0; this.nudge = 0;
+    this.playing = false; this.gate = 0; this.keylock = false; this.scratchOn = false;
+    this.scrub = 0; this.sct = 0; this.bpm = 0; this.grid = 0;
+    this.lin = 0; this.lout = 0; this.loop = false;
+    this.g = null; this.gp = 0; this.gr = 0; this.gk = 0; this.XF = Math.round(sr * 0.004);
+    /* time stretch for key lock */
+    this.H = Math.round(sr * 0.024); this.S = Math.round(sr * 0.012); this.ws = false; this.wa = this.wb = 0; this.wn = 0;
+    this.fi = new Float32Array(this.H); for (let i = 0; i < this.H; i++) { const s = Math.sin(0.5 * Math.PI * (i + 0.5) / this.H); this.fi[i] = s * s; }
+    /* isolator EQ: Linkwitz-Riley splits at 250 Hz and 2.5 kHz */
+    const Q = Math.SQRT1_2, mk = (t, f) => [new BQ().set(t, f, Q, sr), new BQ().set(t, f, Q, sr)];
+    this.lp1 = mk('lp', 250); this.hp1 = mk('hp', 250); this.lp2 = mk('lp', 2500); this.hp2 = mk('hp', 2500); this.apf = new BQ().set('ap', 2500, Q, sr);
+    this.eq = { hi: 1, mid: 1, lo: 1 }; this.eg = { hi: 1, mid: 1, lo: 1 };
+    this.trim = 1; this.gain = 1; this.gg = 1;
+    this.filt = 0; this.filtOn = false; this.fv = 0; this.fm = 0; this.s = new Float64Array(4);
+    this.fx = new FX(sr);
+    this.vol = 1; this.pfl = false; this.fade = 0; this.pg = 0;
+    this.bl = new Float32Array(BLOCK); this.br = new Float32Array(BLOCK); this.peak = 0;
+  }
+  load(m) {
+    this.playing = false; this.gate = 0; this.rate = 0; this.scrub = 0; this.nudge = 0; this.ws = false; this.gk = 0; this.loop = false;
+    this.L = m.L; this.R = m.R || m.L; this.len = this.L.length; this.pos = m.pos || 0;
+    this.bpm = m.bpm || 0; this.grid = m.grid || 0; this.trim = m.trim || 1; this.sct = this.pos; this.playing = !!m.playing;
+  }
+  unload() { this.L = this.R = null; this.len = 0; this.pos = 0; this.playing = false; this.rate = 0; this.gate = 0; this.loop = false; }
+  jump(p) { /* move the playhead without a click: the old position fades out for 4 ms */
+    if (this.ws) { this.gp = this.wb + this.wn; this.gr = 1; } else { this.gp = this.pos; this.gr = this.rate; }
+    this.gk = this.gate > 0.01 ? this.XF : 0;
+    this.pos = clamp(p, 0, Math.max(0, this.len - 1)); this.ws = false; this.nudge = 0; this.sct = this.pos;
+  }
+  jog(t) {
+    if (!this.L) return;
+    if (this.playing && !this.scratchOn) { this.nudge = clamp(this.nudge + t * 0.0014 * this.sr, -0.2 * this.sr, 0.2 * this.sr); return; }
+    if (this.scrub <= 0) this.sct = this.pos;
+    this.sct = clamp(this.sct + t * 1.8 / 128 * this.sr, 0, this.len - 2);
+    this.scrub = Math.round(this.sr * 0.09);
+  }
+  /* Key lock: pick the next grain where it lines up best with what is already sounding */
+  grain(natural, ideal) {
+    const L = this.L, R = this.R, S = this.S, n = 600; ideal = Math.round(ideal); natural = Math.round(natural);
+    if (Math.abs(natural - ideal) < 24) return natural;
+    if (ideal - S < 0 || ideal + S + n >= this.len || natural < 0 || natural + n >= this.len) return ideal;
+    const corr = (d, st) => { let c = 0, e = 1e-9; for (let i = 0; i < n; i += st) { const a = L[natural + i] + R[natural + i], b = L[ideal + d + i] + R[ideal + d + i]; c += a * b; e += b * b; } return c / Math.sqrt(e); };
+    let best = -1e9, bd = 0;
+    for (let d = -S; d <= S; d += 8) { const c = corr(d, 6); if (c > best) { best = c; bd = d; } }
+    const c0 = bd; best = -1e9;
+    for (let d = Math.max(-S, c0 - 8); d <= Math.min(S, c0 + 8); d++) { const c = corr(d, 2); if (c > best) { best = c; bd = d; } }
+    return ideal + bd;
+  }
+  render(n) {
+    const bl = this.bl, br = this.br, sr = this.sr, dt = 1 / sr, W = 95;
+    if (!this.L) { bl.fill(0); br.fill(0); this.peak = 0; } else {
+      const L = this.L, R = this.R, len = this.len, kRate = 1 - Math.exp(-1 / (0.004 * sr)), kUp = 1 - Math.exp(-1 / (0.0008 * sr)), kDn = 1 - Math.exp(-1 / (0.003 * sr)), kN = 1 / (0.05 * sr);
+      for (let i = 0; i < n; i++) {
+        const scr = this.scrub > 0; let run = this.playing || scr;
+        if (scr) {
+          this.scrub--;
+          this.rate += dt * (W * W * (this.sct - this.pos) / sr - 2 * W * this.rate);
+        } else {
+          let t = 0;
+          if (this.playing) {
+            t = this.pitch * (1 + this.bend);
+            if (this.nudge !== 0) { const d = clamp(this.nudge * kN, -0.5, 0.5); this.nudge -= d; t += d; if (Math.abs(this.nudge) < 0.01) this.nudge = 0; }
+          }
+          this.rate += (t - this.rate) * kRate;
+          if (!this.playing && Math.abs(this.rate) < 1e-4) this.rate = 0;
+        }
+        this.gate += ((run ? 1 : 0) - this.gate) * (run ? kUp : kDn);
+        if (!run && this.gate < 1e-4) { this.gate = 0; bl[i] = br[i] = 0; this.ws = false; if (this.rate === 0) { bl.fill(0, i, n); br.fill(0, i, n); break; } }
+        /* voice */
+        let l, r;
+        const lock = this.keylock && !scr && this.playing && this.rate > 0.3 && Math.abs(this.rate - 1) > 0.0004;
+        if (lock) {
+          if (!this.ws) { this.ws = true; this.wb = Math.round(this.pos); this.wa = this.wb - this.H; this.wn = 0; }
+          else if (this.wn >= this.H) { this.wa = this.wb; this.wb = this.grain(this.wa + this.H, this.pos); this.wn = 0; }
+          const k = this.wn++, f = this.fi[k], a = this.wa + this.H + k, b = this.wb + k;
+          const ia = a >= 0 && a < len, ib = b >= 0 && b < len;
+          l = (ia ? L[a] : 0) * (1 - f) + (ib ? L[b] : 0) * f; r = (ia ? R[a] : 0) * (1 - f) + (ib ? R[b] : 0) * f;
+        } else {
+          if (this.ws) { /* leaving key lock: blend over */ this.gp = this.wb + this.wn; this.gr = 1; this.gk = this.XF; this.ws = false; }
+          l = rd(L, len, this.pos); r = rd(R, len, this.pos);
+        }
+        if (this.gk > 0) { const g = this.gk-- / this.XF; l = l * (1 - g) + rd(L, len, this.gp) * g; r = r * (1 - g) + rd(R, len, this.gp) * g; this.gp += this.gr; }
+        bl[i] = l * this.gate; br[i] = r * this.gate;
+        const was = this.pos; this.pos += this.rate;
+        if (this.loop && was < this.lout && this.pos >= this.lout) { const nd = this.nudge; this.jump(this.pos - (this.lout - this.lin)); this.nudge = nd; }
+        if (this.pos < 0) this.pos = 0;
+        else if (this.pos >= len - 1) { this.pos = len - 1; if (this.playing && !scr) { this.playing = false; this.post({ t: 'end', d: this.id }); } }
+      }
+      /* gain + isolator EQ, ramped across the block */
+      const eg = this.eg, eq = this.eq, h0 = eg.hi, m0 = eg.mid, l0 = eg.lo, g0 = this.gg, k = 0.45;
+      eg.hi += (eq.hi - eg.hi) * k; eg.mid += (eq.mid - eg.mid) * k; eg.lo += (eq.lo - eg.lo) * k; this.gg += (this.gain * this.trim - this.gg) * k;
+      const dh = (eg.hi - h0) / n, dm = (eg.mid - m0) / n, dl = (eg.lo - l0) / n, dg = (this.gg - g0) / n, [a1, a2] = this.lp1, [b1, b2] = this.hp1, [c1, c2] = this.lp2, [d1, d2] = this.hp2;
+
+      for (let i = 0; i < n; i++) {
+        const g = g0 + dg * i, gh = h0 + dh * i, gm = m0 + dm * i, gl = l0 + dl * i;
+        let x = bl[i] * g, lo = this.apf.l(a2.l(a1.l(x))), rs = b2.l(b1.l(x)); bl[i] = lo * gl + c2.l(c1.l(rs)) * gm + d2.l(d1.l(rs)) * gh;
+        x = br[i] * g; lo = this.apf.r(a2.r(a1.r(x))); rs = b2.r(b1.r(x)); br[i] = lo * gl + c2.r(c1.r(rs)) * gm + d2.r(d1.r(rs)) * gh;
+      }
+      /* sweep filter: left of centre removes highs, right removes lows */
+      this.fv += (this.filt - this.fv) * 0.18; const on = this.filtOn ? 1 : 0;
+      if (on || this.fm > 1e-3) {
+        const v = this.fv, lp = v < 0, a = Math.abs(v), fc = lp ? 20000 * Math.pow(90 / 20000, a) : 20 * Math.pow(9000 / 20, a);
+        const gg = Math.tan(Math.PI * Math.min(fc, sr * 0.45) / sr), kk = 1.414 - 0.75 * Math.min(1, a * 1.6), A1 = 1 / (1 + gg * (gg + kk)), A2 = gg * A1, A3 = gg * A2, s = this.s, act = a > 0.015 ? 1 : 0;
+        for (let i = 0; i < n; i++) {
+          this.fm += (on * act - this.fm) * 0.01;
+          for (let c = 0; c < 2; c++) {
+            const buf = c ? br : bl, o = c * 2, x = buf[i], v3 = x - s[o + 1], v1 = A1 * s[o] + A2 * v3, v2 = s[o + 1] + A2 * s[o] + A3 * v3;
+            s[o] = 2 * v1 - s[o]; s[o + 1] = 2 * v2 - s[o + 1];
+            const y = lp ? v2 : x - kk * v1 - v2; buf[i] = x + (y - x) * this.fm;
+          }
+        }
+      }
+
+    }
+    const beat = this.bpm ? 60 * sr / (this.bpm * Math.max(0.2, this.pitch)) : sr * 0.5, per = this.bpm ? 60 * sr / this.bpm : sr * 0.5;
+    this.fx.run(bl, br, n, beat, (this.pos - this.grid) / per, this.rate / per);
+    let pk = 0; for (let i = 0; i < n; i++) { const a = Math.abs(bl[i]), b = Math.abs(br[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
+    this.peak = Math.max(this.peak || 0, pk);
+  }
+}
+
+class Limiter {
+  constructor(sr) { this.n = 64; this.l = new Float32Array(64); this.r = new Float32Array(64); this.i = 0; this.env = 0; this.g = 1; this.rel = Math.exp(-1 / (0.12 * sr)); }
+  run(L, R, n) {
+    for (let k = 0; k < n; k++) {
+      const p = Math.max(Math.abs(L[k]), Math.abs(R[k])); this.env = p > this.env ? p : this.env * this.rel;
+      const t = this.env > 0.97 ? 0.97 / this.env : 1; this.g += (t - this.g) * (t < this.g ? 0.09 : 0.002);
+      const a = this.l[this.i], b = this.r[this.i]; this.l[this.i] = L[k]; this.r[this.i] = R[k]; this.i = (this.i + 1) & 63;
+      L[k] = clamp(a * this.g, -1, 1); R[k] = clamp(b * this.g, -1, 1);
+    }
+  }
+}
+
+class OmniEngine extends AudioWorkletProcessor {
+  constructor() {
+    super(); const post = (m, tr) => this.port.postMessage(m, tr);
+    this.post = post; this.D = [new Deck(sampleRate, 0, post), new Deck(sampleRate, 1, post)];
+    this.xf = 0.5; this.cut = false; this.master = 0.8; this.mg = 0.8; this.phmix = 0.5; this.phm = 0.5; this.phvol = 0.8; this.phg = 0.8;
+    this.lm = new Limiter(sampleRate); this.lh = new Limiter(sampleRate); this.tick = 0; this.mp = [0, 0]; this.tone = null; this.rec = null;
+    this.port.onmessage = (e) => this.msg(e.data);
+  }
+  msg(m) {
+    const d = this.D[m.d];
+    switch (m.t) {
+      case 'load': d.load(m); break;
+      case 'unload': d.unload(); break;
+      case 'play': if (d.L) { if (m.on && d.pos >= d.len - 2) d.jump(0); d.playing = !!m.on; if (!m.on) d.nudge = 0; } break;
+      case 'seek': d.jump(m.pos); break;
+      case 'stopat': d.jump(m.pos); d.playing = false; d.scrub = 0; d.rate = 0; break;
+      case 'playfrom': d.jump(m.pos); if (d.L) d.playing = true; break;
+      case 'jog': d.jog(m.n); break;
+      case 'sync': this.sync(m.d); break;
+      case 'grid': d.bpm = m.bpm; d.grid = m.grid; break;
+      case 'loop': d.lin = m.a; d.lout = m.b; d.loop = !!m.on; if (d.loop && !(d.lout - d.lin > 32)) d.loop = false;
+        if (d.loop && d.pos >= d.lout) d.jump(d.lin + (d.pos - d.lin) % (d.lout - d.lin)); /* pressed a moment late: drop back in, still on the beat */
+        else if (d.loop && m.go && d.pos < d.lin) d.jump(m.a); break;
+      case 'p': if (m.k === 'hi' || m.k === 'mid' || m.k === 'lo') d.eq[m.k] = m.v; else d[m.k] = m.v; break;
+      case 'fx': if (m.k === 'type' && d.fx.type !== m.v) d.fx.clear(); d.fx[m.k] = m.v; break;
+      case 'm': this[m.k] = m.v; break;
+      case 'tone': this.tone = { bus: m.bus, i: 0 }; break; /* three short beeps to find an output */
+      case 'rec': if (m.on) this.rec = { b: new Int16Array(32768), n: 0 }; else if (this.rec) { const c = this.rec; this.rec = null; this.post({ t: 'rec', b: c.b.slice(0, c.n), last: true }); } break;
+      case 'dump': { /* hand everything back, so another engine can go on exactly here */
+        const tr = [], o = this.D.map((q) => { const x = { L: q.L, R: q.R === q.L ? null : q.R, pos: q.pos, playing: q.playing }; if (x.L) { tr.push(x.L.buffer); if (x.R) tr.push(x.R.buffer); } q.unload(); return x; });
+        this.post({ t: 'dump', D: o }, tr); break;
+      }
+    }
+  }
+  sync(i) {
+    const a = this.D[i], b = this.D[1 - i]; if (!a.bpm || !b.bpm || !a.L || !b.L) return;
+    let r = b.bpm * b.pitch / a.bpm; while (r > 1.42) r /= 2; while (r < 0.71) r *= 2;
+    a.pitch = r;
+    if (a.playing && b.playing) {
+      const pa = 60 * a.sr / a.bpm, pb = 60 * b.sr / b.bpm, fr = (x) => x - Math.floor(x);
+      let df = fr((b.pos - b.grid) / pb) - fr((a.pos - a.grid) / pa); if (df > 0.5) df -= 1; if (df < -0.5) df += 1;
+      let to = a.pos + df * pa; if (to < 0) to += pa; a.jump(to);
+    }
+    this.post({ t: 'pitch', d: i, r });
+  }
+  process(_in, outs) {
+    const M = outs[0], P = outs[1], n = M[0].length, [A, B] = this.D; A.render(n); B.render(n);
+    const x = clamp(this.xf, 0, 1), xa = this.cut ? clamp((1 - x) * 12, 0, 1) : Math.cos(x * Math.PI / 2), xb = this.cut ? clamp(x * 12, 0, 1) : Math.sin(x * Math.PI / 2);
+    const k = 0.45, ta = A.vol * xa, tb = B.vol * xb, a0 = A.fade, b0 = B.fade, m0 = this.mg, pa0 = A.pg, pb0 = B.pg, h0 = this.phg, q0 = this.phm;
+    A.fade += (ta - a0) * k; B.fade += (tb - b0) * k; this.mg += (this.master - m0) * k; A.pg += ((A.pfl ? 1 : 0) - pa0) * k; B.pg += ((B.pfl ? 1 : 0) - pb0) * k; this.phg += (this.phvol - h0) * k; this.phm += (this.phmix - q0) * k;
+    const L = M[0], R = M[1] || M[0], pl = P && P[0], pr = P && (P[1] || P[0]);
+    for (let i = 0; i < n; i++) {
+      const t = i / n, ga = a0 + (A.fade - a0) * t, gb = b0 + (B.fade - b0) * t, g = m0 + (this.mg - m0) * t;
+      const l = (A.bl[i] * ga + B.bl[i] * gb), r = (A.br[i] * ga + B.br[i] * gb);
+      if (pl) {
+        const ca = pa0 + (A.pg - pa0) * t, cb = pb0 + (B.pg - pb0) * t, h = h0 + (this.phg - h0) * t, q = q0 + (this.phm - q0) * t;
+        pl[i] = ((A.bl[i] * ca + B.bl[i] * cb) * (1 - q) + l * q) * h; pr[i] = ((A.br[i] * ca + B.br[i] * cb) * (1 - q) + r * q) * h;
+      }
+      L[i] = l * g; R[i] = r * g;
+    }
+    if (this.tone) {
+      const q = this.tone, x = q.bus === 'p' ? pl : L, y = q.bus === 'p' ? pr : R, st = Math.round(sampleRate * 0.32), on = Math.round(sampleRate * 0.2);
+      for (let i = 0; i < n; i++, q.i++) { const k = q.i % st; if (k < on && x) { const v = 0.22 * Math.sin(2 * Math.PI * 660 * q.i / sampleRate) * Math.min(1, k / 200, (on - k) / 200); x[i] += v; y[i] += v; } }
+      if (q.i >= st * 3) this.tone = null;
+    }
+    this.lm.run(L, R, n); if (pl) this.lh.run(pl, pr, n);
+    if (this.rec) { const c = this.rec; for (let i = 0; i < n; i++) { c.b[c.n++] = L[i] * 32767; c.b[c.n++] = R[i] * 32767; } if (c.n >= c.b.length - 256) { this.post({ t: 'rec', b: c.b.slice(0, c.n) }); c.n = 0; } }
+    for (let i = 0; i < n; i++) { const a = Math.abs(L[i]), b = Math.abs(R[i]); if (a > this.mp[0]) this.mp[0] = a; if (b > this.mp[1]) this.mp[1] = b; }
+    if (++this.tick >= 6) {
+      this.tick = 0;
+      this.post({ t: 's', a: [A.pos, A.rate, A.playing ? 1 : 0, A.peak, A.scrub > 0 ? 1 : 0], b: [B.pos, B.rate, B.playing ? 1 : 0, B.peak, B.scrub > 0 ? 1 : 0], m: this.mp.slice() });
+      A.peak = B.peak = 0; this.mp[0] = this.mp[1] = 0;
+    }
+    return true;
+  }
+}
+registerProcessor('omni-engine', OmniEngine);
+</script>
+<script type="text/plain" id="src-analysis">/* Track analysis: waveform, tempo, beat grid, loudness. Pure functions, run in a worker. */
+const BUCKET = 256, HOP = 128;
+
+function analyzeTrack(x, sr, hint) {
+  const N = x.length, nb = Math.ceil(N / BUCKET), nf = Math.floor(N / HOP);
+  const wave = new Uint8Array(nb * 3), eL = new Float32Array(nf), eM = new Float32Array(nf), eH = new Float32Array(nf);
+  const kl = 1 - Math.exp(-2 * Math.PI * 170 / sr), kh = 1 - Math.exp(-2 * Math.PI * 2600 / sr);
+  let l1 = 0, l2 = 0, h1 = 0, h2 = 0, pl = 0, pm = 0, ph = 0, b = 0, bi = 0, f = 0, fi = 0, sL = 0, sM = 0, sH = 0, peak = 0;
+  for (let i = 0; i < N; i++) {
+    const v = x[i]; l1 += (v - l1) * kl; l2 += (l1 - l2) * kl; h1 += (v - h1) * kh; h2 += (h1 - h2) * kh;
+    const lo = l2, hi = v - h1, mi = h2 - l2, al = lo < 0 ? -lo : lo, am = mi < 0 ? -mi : mi, ah = hi < 0 ? -hi : hi, av = v < 0 ? -v : v;
+    if (al > pl) pl = al; if (am > pm) pm = am; if (ah > ph) ph = ah; if (av > peak) peak = av;
+    sL += lo * lo; sM += mi * mi; sH += hi * hi;
+    if (++b === BUCKET || i === N - 1) { const o = bi++ * 3; wave[o] = Math.min(255, pl * 255); wave[o + 1] = Math.min(255, pm * 255); wave[o + 2] = Math.min(255, ph * 340); pl = pm = ph = 0; b = 0; }
+    if (++f === HOP) { if (fi < nf) { eL[fi] = sL; eM[fi] = sM; eH[fi] = sH; fi++; } sL = sM = sH = 0; f = 0; }
+  }
+  /* loudness: level of the louder parts of the track */
+  const fs = sr / HOP, sec = Math.max(1, Math.round(fs)), rms = [];
+  for (let i = 0; i + sec <= nf; i += sec) { let s = 0; for (let k = 0; k < sec; k++) s += eL[i + k] + eM[i + k] + eH[i + k]; rms.push(Math.sqrt(s / (sec * HOP))); }
+  rms.sort((p, q) => p - q); const loud = rms.length ? rms[Math.floor(rms.length * 0.8)] : 0;
+  const trim = loud > 0.004 ? Math.min(2.5, Math.max(0.5, 0.17 / loud)) : 1;
+
+  /* onset strength per band */
+  const on = (e) => { let mx = 0; for (let i = 0; i < nf; i++) if (e[i] > mx) mx = e[i]; const c = 300 / (mx + 1e-9), o = new Float32Array(nf); let p = 0; for (let i = 0; i < nf; i++) { const s = i ? (e[i] + e[i - 1]) * 0.5 : e[i], v = Math.log1p(c * s); o[i] = v > p ? v - p : 0; p = v; } return o; };
+  const oL = on(eL), oM = on(eM), oH = on(eH), env = new Float32Array(nf); let mean = 0;
+  for (let i = 0; i < nf; i++) { env[i] = oL[i] * 1.4 + oM[i] * 0.8 + oH[i] * 0.6; mean += env[i]; }
+  mean /= nf || 1; for (let i = 0; i < nf; i++) env[i] -= mean;
+  const res = { wave, nb, peak, trim, bpm: 0, grid: 0, conf: 0 };
+  if (nf < fs * 6) return res;
+
+  /* tempo candidates by self-similarity */
+  const lag = (bpm) => 60 * fs / bpm, seg = Math.min(nf, Math.round(fs * 100)), st = Math.floor((nf - seg) / 2);
+  const maxLag = Math.ceil(lag(60) * 4) + 2, ds = 2, n2 = Math.floor(seg / ds), e2 = new Float32Array(n2);
+  for (let i = 0; i < n2; i++) e2[i] = env[st + i * 2] + (env[st + i * 2 + 1] || 0);
+  const L2 = Math.min(Math.ceil(maxLag / ds), n2 - 1), ac = new Float32Array(L2 + 1);
+  for (let k = 1; k <= L2; k++) { let s = 0; for (let i = 0; i + k < n2; i++) s += e2[i] * e2[i + k]; ac[k] = s / (n2 - k); }
+  const at = (l) => { const q = l / ds, i = Math.floor(q), fr = q - i; return i + 1 <= L2 ? ac[i] * (1 - fr) + ac[i + 1] * fr : 0; };
+  const cand = [];
+  for (let bpm = 68; bpm <= 185; bpm += 0.25) { const l = lag(bpm); let s = 0; for (let m = 1; m <= 4; m++) s += at(l * m) / Math.sqrt(m); const w = Math.log2(bpm / 124) / 0.62; cand.push([s * Math.exp(-0.5 * w * w), bpm]); }
+  let best = cand.reduce((p, q) => (q[0] > p[0] ? q : p))[1];
+  if (hint > 60 && hint < 200) best = hint;
+
+  /* precise tempo: strongest periodicity over the whole track */
+  const power = (bpm) => { let t = 0; for (const [h, w] of [[1, 1], [2, 0.7], [4, 0.4]]) { const a = 2 * Math.PI * h * bpm / 60 / fs, c = Math.cos(a), s = Math.sin(a); let u = 1, v = 0, re = 0, im = 0; for (let i = 0; i < nf; i++) { re += env[i] * u; im += env[i] * v; const q = u * c - v * s; v = u * s + v * c; u = q; } t += w * Math.sqrt(re * re + im * im); } return t; };
+  const scan = (c, r, step) => { let bp = -1, bb = c; for (let q = c - r; q <= c + r + 1e-9; q += step) { const p = power(q); if (p > bp) { bp = p; bb = q; } } return bb; };
+  const dur = nf / fs, step = Math.min(0.1, 12 / dur);
+  let bpm = scan(best, best * 0.015 + 0.3, step); bpm = scan(bpm, step, step / 12);
+  const near = Math.round(bpm * 2) / 2; if (Math.abs(near - bpm) < Math.max(0.03, 2.5 / dur)) bpm = near;
+
+  /* where the beat falls: fold bass hits onto one beat */
+  const per = lag(bpm), bins = 96, fold = (o) => { const h = new Float32Array(bins); for (let i = 0; i < nf; i++) if (o[i] > 0) { const q = (i / per) % 1; h[Math.min(bins - 1, Math.floor(q * bins))] += o[i]; } return h; };
+  const hl = fold(oL), ha = fold(oM), h = new Float32Array(bins); const sum = (a) => a.reduce((p, q) => p + q, 0) || 1, s1 = sum(hl), s2 = sum(ha);
+  for (let i = 0; i < bins; i++) h[i] = hl[i] / s1 * 1.6 + ha[i] / s2 * 0.6;
+  let bi2 = 0, bv = -1; for (let i = 0; i < bins; i++) { const v = h[i] + 0.6 * (h[(i + 1) % bins] + h[(i + bins - 1) % bins]); if (v > bv) { bv = v; bi2 = i; } }
+  let num = 0, den = 0; for (let k = -2; k <= 2; k++) { const v = h[(bi2 + k + bins) % bins]; num += v * k; den += v; }
+  let ph0 = ((bi2 + 0.5 + (den ? num / den : 0)) / bins) * per;
+  let grid = ph0 * HOP; const beat = per * HOP;
+  /* first beat of the grid: the first one that is really heard */
+  const thr = loud * loud * HOP * 0.08; let first = 0; for (let i = 0; i < nf; i++) if (eL[i] + eM[i] + eH[i] > thr) { first = i * HOP; break; }
+  while (grid - beat >= 0) grid -= beat; while (grid < first - beat * 0.3) grid += beat;
+  const avg = 1 / bins * 2.2; res.bpm = Math.round(bpm * 1000) / 1000; res.grid = grid; res.conf = Math.min(1, bv / (avg * 2.2) / 4);
+  return res;
+}
+
+/* Two built-in practice loops so the decks can be tried without any music files */
+function makeDemo(kind, sr) {
+  const bpm = kind ? 128 : 124, beat = 60 / bpm, bars = 48, N = Math.round(bars * 4 * beat * sr), L = new Float32Array(N), R = new Float32Array(N);
+  let seed = 7 + kind * 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+  const add = (t, dur, fn, pan = 0) => { const s = Math.round(t * sr), n = Math.round(dur * sr), gl = Math.cos((pan + 1) * Math.PI / 4) * 1.41, gr = Math.sin((pan + 1) * Math.PI / 4) * 1.41; for (let i = 0; i < n && s + i < N; i++) { const v = fn(i / sr, i); L[s + i] += v * gl; R[s + i] += v * gr; } };
+  const kick = (t) => add(t, 0.32, (u) => Math.sin(2 * Math.PI * (46 * u + 17 * (1 - Math.exp(-u * 32)) / 1.6)) * Math.exp(-u * 9) * 0.62 + (u < 0.004 ? 0.2 * (1 - u / 0.004) : 0));
+  const hat = (t, a, d, p) => { let lp = 0; add(t, d * 4, (u) => { const w = rnd(); lp += (w - lp) * 0.55; return (w - lp) * a * Math.exp(-u / d); }, p); };
+  const clap = (t) => { let lp = 0, bp = 0; add(t, 0.2, (u) => { const w = rnd(); lp += (w - lp) * 0.35; bp += (lp - bp) * 0.08; return (lp - bp) * 0.3 * (Math.exp(-u * 26) + (u < 0.02 ? 0.5 * Math.abs(Math.sin(u * 420)) : 0)); }); };
+  const nt = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const bass = (t, m, d) => { const f0 = nt(m); let lp = 0, l2 = 0; add(t, d, (u) => { const p = (f0 * u) % 1, s = 2 * p - 1, k = 0.03 + 0.12 * Math.exp(-u * 14); lp += (s - lp) * k; l2 += (lp - l2) * k; return l2 * 0.42 * Math.min(1, u * 300) * Math.min(1, (d - u) * 120); }); };
+  const stab = (t, ms, d, a) => ms.forEach((m, i) => { const f0 = nt(m); let lp = 0; add(t, d, (u) => { const s = ((f0 * u) % 1) * 2 - 1 + ((f0 * 1.006 * u) % 1) * 2 - 1; lp += (s - lp) * (0.05 + 0.25 * Math.exp(-u * 9)); return lp * a * Math.min(1, u * 200) * Math.exp(-u * (kind ? 7 : 2.2)); }, (i - 1) * 0.5); });
+  const roots = kind ? [41, 41, 44, 39] : [38, 38, 34, 36], ch = kind ? [[65, 68, 72], [65, 68, 72], [63, 68, 72], [63, 67, 70]] : [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67]];
+  for (let b = 0; b < bars; b++) {
+    const t = b * 4 * beat, r = roots[b % 4], full = b >= 8 && !(b >= 28 && b < 32), drums = !(b >= 28 && b < 32);
+    for (let q = 0; q < 4; q++) {
+      const u = t + q * beat; if (drums) kick(u); if (b >= 4 && drums && q % 2) clap(u);
+      if (b >= 2) { hat(u + beat / 2, 0.22, 0.05, 0.1); hat(u + beat / 4, 0.09, 0.018, -0.4); hat(u + beat * 0.75, 0.1, 0.018, 0.4); }
+      if (full) { bass(u + beat / 2, r, beat * 0.42); if (kind || q === 3) bass(u + beat * 0.75, r + (q === 3 ? 12 : 0), beat * 0.2); }
+    }
+    if (b >= 12) { const hits = kind ? [0, 0.75, 1.5, 2.5, 3.25] : [0, 1.5]; hits.forEach((h) => stab(t + h * beat, ch[b % 4], kind ? 0.3 : 1.2, 0.055)); }
+  }
+  for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * 1.1) * 0.8; R[i] = Math.tanh(R[i] * 1.1) * 0.8; }
+  return { L, R, bpm };
+}
+
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = (e) => {
+    const m = e.data;
+    try {
+      if (m.op === 'demo') { const r = makeDemo(m.kind, m.sr); self.postMessage({ id: m.id, r }, [r.L.buffer, r.R.buffer]); } else { const r = analyzeTrack(m.x, m.sr, m.hint); self.postMessage({ id: m.id, r }, [r.wave.buffer]); }
+    } catch (err) { self.postMessage({ id: m.id, err: String(err) }); }
+  };
+}
+</script>
+<script>/* Everything about the Numark Omni Control: button codes, light codes, and the two ways to reach it. */
+
+/* n = button (note number), c = knob, fader or wheel (controller number) */
+const HW_DEFAULT = {
+  n48: 'a.pfl', n56: 'a.key', n64: 'a.sync', c11: 'a.pitch', n51: 'a.cue', n59: 'a.setcue', n67: 'a.play',
+  c0: 'a.fxamt', n49: 'a.fxsel', c2: 'a.fxpar', n57: 'a.fxon', c1: 'a.filt', n50: 'a.filton', c3: 'a.fine', n58: 'a.tap',
+  n65: 'a.bend-', n66: 'a.bend+', n73: 'a.loopin', n74: 'a.loopout', c24: 'a.jog', n75: 'a.load', c8: 'a.vol',
+  c13: 'a.gain', c16: 'a.hi', n80: 'a.killhi', c18: 'a.mid', n85: 'a.killmid', c20: 'a.lo', n83: 'a.killlo',
+  n55: 'b.pfl', n63: 'b.key', n71: 'b.sync', c12: 'b.pitch', n60: 'b.cue', n68: 'b.setcue', n76: 'b.play',
+  c4: 'b.fxamt', n53: 'b.fxsel', c6: 'b.fxpar', n61: 'b.fxon', c5: 'b.filt', n54: 'b.filton', c7: 'b.fine', n62: 'b.tap',
+  n69: 'b.bend-', n70: 'b.bend+', n77: 'b.loopin', n78: 'b.loopout', c25: 'b.jog', n52: 'b.load', c9: 'b.vol',
+  c14: 'b.gain', c17: 'b.hi', n82: 'b.killhi', c19: 'b.mid', n81: 'b.killmid', c21: 'b.lo', n84: 'b.killlo',
+  c23: 'm.master', c22: 'm.phmix', c15: 'm.phvol', c26: 'm.track', n79: 'm.push', n72: 'm.dir', c10: 'm.xf',
+};
+/* These send "turned by so much" rather than a position */
+const RELATIVE = new Set([0, 1, 2, 3, 4, 5, 6, 7, 24, 25, 26]);
+/* The lights use their own numbers, different from the buttons they sit in */
+const LIGHTS = {
+  'a.pfl': 53, 'a.key': 54, 'a.sync': 55, 'a.centre': 52, 'a.cue': 60, 'a.setcue': 61, 'a.play': 62, 'a.fxsel': 51, 'a.fxon': 50, 'a.filton': 49, 'a.tap': 48,
+  'a.bend-': 56, 'a.bend+': 57, 'a.loopin': 58, 'a.loopout': 59, 'a.load': 63, 'a.killhi': 80, 'a.killmid': 81, 'a.killlo': 82,
+  'b.pfl': 64, 'b.key': 65, 'b.sync': 66, 'b.centre': 67, 'b.cue': 76, 'b.setcue': 77, 'b.play': 78, 'b.fxsel': 68, 'b.fxon': 70, 'b.filton': 69, 'b.tap': 71,
+  'b.bend-': 72, 'b.bend+': 73, 'b.loopin': 74, 'b.loopout': 75, 'b.load': 79, 'b.killhi': 83, 'b.killmid': 84, 'b.killlo': 85, 'm.dir': 86,
+};
+const USB_VENDOR = 0x15e4, USB_PRODUCT = 0x0074;
+
+/* Turns a stream of bytes into button and controller messages */
+class MidiParser {
+  constructor(cb) { this.cb = cb; this.st = 0; this.buf = []; }
+  push(b) {
+    if (b >= 0xf8) return;
+    if (b & 0x80) { this.st = b; this.buf = []; return; }
+    if (!this.st || this.st >= 0xf0) return;
+    this.buf.push(b); const need = (this.st & 0xe0) === 0xc0 ? 1 : 2;
+    if (this.buf.length === need) { this.cb([this.st, this.buf[0], this.buf[1] || 0]); this.buf = []; }
+  }
+}
+
+/*
+ * The deck is not a plug-and-play USB device: it speaks Ploytec's own protocol. This class talks to it directly
+ * through WebUSB. Protocol facts come from the open-source Ozzy driver (MIT licence, github.com/mischa85/Ozzy).
+ * Buttons arrive on their own bulk endpoint in 9-byte frames padded with 0xFD; lights go out the same way.
+ */
+class OmniUSB {
+  constructor(onMidi, onLost, log) { this.p = new MidiParser(onMidi); this.onLost = onLost; this.log = log; this.q = []; this.busy = false; this.live = false; this.frames = 0; this.bytes = 0; }
+  static async known() { if (!navigator.usb) return null; const l = await navigator.usb.getDevices(); return l.find((d) => d.vendorId === USB_VENDOR && d.productId === USB_PRODUCT) || null; }
+  static ask() { return navigator.usb.requestDevice({ filters: [{ vendorId: USB_VENDOR, productId: USB_PRODUCT }] }); }
+  async open(dev) {
+    this.dev = dev; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await dev.open();
+    if (!dev.configuration) await dev.selectConfiguration(1);
+    const ep = {};
+    for (const itf of dev.configuration.interfaces) {
+      const alt = itf.alternates.find((a) => a.alternateSetting === 1); if (!alt) continue;
+      try { await dev.claimInterface(itf.interfaceNumber); await dev.selectAlternateInterface(itf.interfaceNumber, 1); } catch (e) {
+        if (itf.interfaceNumber === 0) throw e; /* buttons and lights live on part 0; part 1 is only the audio input */
+        this.log('USB: part ' + itf.interfaceNumber + ' not available (' + e.message + '), going on without it'); continue;
+      }
+      for (const e of alt.endpoints) {
+        if (e.type === 'isochronous') { if (e.direction === 'out') ep.pcmOut = e.endpointNumber; } else if (itf.interfaceNumber === 0) { if (e.direction === 'in') ep.in = e.endpointNumber; else ep.out = e.endpointNumber; } else if (e.direction === 'in') ep.pcmIn = e.endpointNumber;
+      }
+    }
+    if (!ep.in || !ep.out) throw new Error('the deck answered, but its control channel was not found');
+    this.ep = ep;
+    const vin = async (req, idx, len) => new Uint8Array((await dev.controlTransferIn({ requestType: 'vendor', recipient: 'device', request: req, value: 0, index: idx }, len)).data.buffer);
+    const wst = (v) => dev.controlTransferOut({ requestType: 'vendor', recipient: 'device', request: 0x49, value: ((v << 24) >> 24) & 0xffff, index: 0 });
+    const fw = await vin(0x56, 0, 15); this.firmware = '1.' + Math.floor(fw[2] / 10) + '.' + (fw[2] % 10); this.log('USB: deck firmware ' + this.firmware);
+    let st = (await vin(0x49, 0, 1))[0]; await wait(5);
+    if (!(st & 2)) { await wst(st | 2); await wait(40); }
+    /* The deck clocks its button messages from its sample rate, so give it one: 44100 */
+    const rate = new Uint8Array([0x44, 0xac, 0x00]);
+    for (const a of [ep.pcmIn && ep.pcmIn | 0x80, ep.pcmOut]) if (a) await dev.controlTransferOut({ requestType: 'class', recipient: 'endpoint', request: 1, value: 0x100, index: a }, rate).catch((e) => this.log('USB: rate request refused on ' + a + ': ' + e.message));
+    await wait(50);
+    st = (await vin(0x49, 0, 1))[0]; await wst(st | 0x30);
+    this.live = true; for (let i = 0; i < 4; i++) this.read();
+    /* If the control channel stays quiet, run the audio input too: it keeps the deck's clock going */
+    this.t = setTimeout(() => { if (this.live && !this.frames && ep.pcmIn) { this.log('USB: starting the audio input to keep the deck clocked'); for (let i = 0; i < 3; i++) this.drain(); } }, 900);
+  }
+  async read() {
+    while (this.live) {
+      let r; try { r = await this.dev.transferIn(this.ep.in, 512); } catch (e) { this.lost(e); return; }
+      if (r.status === 'stall') { await this.dev.clearHalt('in', this.ep.in).catch(() => {}); continue; }
+      if (!r.data) continue; const d = r.data; this.frames++;
+      /* 9 bytes: 4 slots for this port, 4 for an unused second port, 1 control byte */
+      for (let o = 0; o < d.byteLength; o += 9) for (let i = o; i < Math.min(o + 4, d.byteLength); i++) { const b = d.getUint8(i); if (b !== 0xfd) { this.bytes++; this.p.push(b); } }
+    }
+  }
+  async drain() { while (this.live) { try { await this.dev.transferIn(this.ep.pcmIn, 10240); } catch (e) { return; } } }
+  lost(e) { if (!this.live) return; this.live = false; this.log('USB: ' + e.message); this.onLost(); }
+  send(b) { this.q.push(...b); if (!this.busy) this.flush(); }
+  async flush() {
+    this.busy = true;
+    while (this.live && this.q.length) {
+      const f = new Uint8Array(9).fill(0xfd); f[8] = 0xe0; const n = Math.min(3, this.q.length); for (let i = 0; i < n; i++) f[i] = this.q.shift();
+      try { await this.dev.transferOut(this.ep.out, f); } catch (e) { this.lost(e); break; }
+    }
+    this.busy = false;
+  }
+  async close() { this.live = false; clearTimeout(this.t); try { await this.dev.close(); } catch (e) { /* already gone */ } }
+}
+
+/* One face for both routes. on: message(bytes), state(text) */
+class DeckLink {
+  constructor(on) { this.on = on; this.mode = null; this.name = ''; this.logs = []; }
+  log(t) { this.logs.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (this.logs.length > 80) this.logs.shift(); }
+  get up() { return !!this.mode; }
+  async midi() {
+    if (!navigator.requestMIDIAccess) throw Object.assign(new Error('nomidi'), { code: 'nomidi' });
+    if (!this.access) { try { this.access = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { this.access = await navigator.requestMIDIAccess({ sysex: false }); } this.access.onstatechange = () => this.pick(true); }
+    return this.pick(false);
+  }
+  ports() { return this.access ? [...this.access.inputs.values()].filter((p) => p.state !== 'disconnected') : []; }
+  pick(auto, id) {
+    const ins = this.ports(), good = (p) => /omni|numark/i.test((p.name || '') + ' ' + (p.manufacturer || ''));
+    const w = id ? ins.find((p) => p.id === id) : ins.find((p) => /omni/i.test(p.name)) || ins.find(good);
+    if (!w) { if (this.mode === 'midi') { this.mode = null; this.inp = this.out = null; this.log('MIDI: deck unplugged'); this.on.state(); } else if (!auto) this.log('MIDI: no Omni Control among ' + ins.length + ' device(s)' + (ins.length ? ': ' + ins.map((p) => p.name).join(', ') : '')); return false; }
+    if (this.mode === 'midi' && this.inp && this.inp.id === w.id) return true;
+    if (this.mode === 'usb' || this.mode === 'bridge') return true;
+    if (this.inp) this.inp.onmidimessage = null;
+    this.inp = w; w.onmidimessage = (e) => { const d = e.data; if (d.length > 1 && d[0] < 0xf0) this.on.message([d[0], d[1], d[2] || 0]); };
+    const outs = [...this.access.outputs.values()].filter((p) => p.state !== 'disconnected');
+    this.out = outs.find((p) => p.name === w.name) || outs.find((p) => /omni/i.test(p.name)) || outs.find(good) || null;
+    this.mode = 'midi'; this.name = w.name; this.log('MIDI: using ' + w.name + (this.out ? '' : ' (no output, lights stay off)')); this.on.state(); return true;
+  }
+  bridge(up, name) { /* the companion program holds the deck */
+    if (up && this.mode !== 'bridge') { if (this.inp) this.inp.onmidimessage = null; this.inp = this.out = null; this.mode = 'bridge'; this.name = name; this.log('Program: deck connected'); this.on.state(); } else if (!up && this.mode === 'bridge') { this.mode = null; this.log('Program: deck gone'); this.on.state(); }
+  }
+  async usb(ask) {
+    if (!navigator.usb) throw Object.assign(new Error('nousb'), { code: 'nousb' });
+    const dev = ask ? await OmniUSB.ask() : await OmniUSB.known(); if (!dev) return false;
+    const u = new OmniUSB((m) => this.on.message(m), () => { this.mode = null; this.u = null; this.on.state(); }, (t) => this.log(t));
+    try { await u.open(dev); } catch (e) { this.log('USB: ' + e.name + ': ' + e.message); await u.close(); throw e; }
+    this.u = u; this.mode = 'usb'; this.name = 'Omni Control (direct USB)'; this.log('USB: connected'); this.on.state(); return true;
+  }
+  send(b) { try { if (this.mode === 'bridge') this.on.bridge(b); else if (this.mode === 'usb') this.u.send(b); else if (this.out) this.out.send(b); } catch (e) { this.log('Send failed: ' + e.message); } }
+}
+
+/* The line to OmniDeck.exe. The program looks at the USB cable all the time and tells the page what it sees. */
+class Bridge {
+  constructor(on) { this.on = on; this.here = location.protocol === 'http:' && location.hostname === '127.0.0.1'; this.dev = null; this.open = false; if (this.here) this.dial(); }
+  dial() {
+    const w = this.ws = new WebSocket('ws://' + location.host + '/ctl'); w.binaryType = 'arraybuffer';
+    w.onopen = () => { this.open = true; this.on.open(); };
+    w.onmessage = (e) => { if (typeof e.data === 'string') { let d; try { d = JSON.parse(e.data); } catch (x) { return; } if (d.t === 'dev') { const was = this.dev; this.dev = d; this.on.dev(d, was); } } else { const b = new Uint8Array(e.data); if (b[0] === 1 && b.length >= 4) this.on.midi([b[1], b[2], b[3]]); } };
+    w.onclose = () => { const was = this.open; this.open = false; const d = this.dev; this.dev = null; if (was) this.on.dev(null, d); setTimeout(() => this.dial(), 700); };
+  }
+  say(t) { if (this.open) this.ws.send(t); }
+  midi(b) { if (this.open) this.ws.send(new Uint8Array([1, ...b])); }
+  get ready() { return !!this.dev && this.dev.state === 'ready'; }
+}
+
+/* Runs the sound engine in the background and hands the deck exactly as much sound as it asks for */
+const ENGINE_HOST = (engine) => `let eng, ws, url, swap = false, stop = false;
+class AudioWorkletProcessor { constructor() { this.port = { postMessage: (m, t) => self.postMessage(m, t || []), onmessage: null }; } }
+const sampleRate = 44100, registerProcessor = (n, C) => { eng = new C(); };
+${engine}
+const O = [0, 1].map(() => [new Float32Array(128), new Float32Array(128)]);
+function render(blocks) {
+  const buf = new ArrayBuffer(4 + blocks * 2048), f = new Float32Array(buf, 4); new Uint8Array(buf)[0] = 3; let o = 0;
+  for (let b = 0; b < blocks; b++) { eng.process([], O); const [A, B] = swap ? [O[1], O[0]] : O; for (let i = 0; i < 128; i++) { f[o++] = A[0][i]; f[o++] = A[1][i]; f[o++] = B[0][i]; f[o++] = B[1][i]; } } return buf;
+}
+function dial() { if (stop) return; ws = new WebSocket(url); ws.binaryType = 'arraybuffer'; ws.onmessage = (e) => { const v = new Uint8Array(e.data); if (v[0] === 2 && ws.readyState === 1) ws.send(render(Math.min(64, v[2]))); }; ws.onclose = () => setTimeout(dial, 400); }
+self.onmessage = (e) => { const m = e.data; if (m.host === 'start') { url = m.url; swap = m.swap; dial(); } else if (m.host === 'swap') swap = m.v; else if (m.host === 'stop') { stop = true; if (ws) ws.close(); } else eng.port.onmessage({ data: m }); };`;
+</script>
+<script>'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const AB = ['a', 'b'];
+
+/* ---------- things that are remembered ---------- */
+const LS = { get(k, d) { try { const v = localStorage.getItem('omnideck.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('omnideck.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+const cfg = Object.assign({ range: 0.08, snap: true, level: true, xfrev: true, pitrev: false, jogswap: false, jog: 1, cut: false, zoom: 1, master: '', phones: 'off', swap: false, buffer: 1536, direct: true, jogrev: false, checked: false, night: matchMedia('(prefers-color-scheme: dark)').matches }, LS.get('cfg', {}));
+if (cfg.v !== 2) { cfg.v = 2; cfg.pitrev = false; } /* version 1 had the pitch sliders the wrong way round */
+for (const k of ['range', 'jog', 'zoom', 'buffer']) if (!(cfg[k] > 0)) cfg[k] = { range: 0.08, jog: 1, zoom: 1, buffer: 1536 }[k]; /* never start with broken settings */
+const saveCfg = () => LS.set('cfg', cfg);
+const DB = {
+  p: null,
+  open() { return this.p || (this.p = new Promise((ok, no) => { const r = indexedDB.open('omnideck', 1); r.onupgradeneeded = () => { r.result.createObjectStore('tracks'); r.result.createObjectStore('kv'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+  async run(s, m, f) { try { const db = await this.open(); return await new Promise((ok, no) => { const q = f(db.transaction(s, m).objectStore(s)); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } catch (e) { return undefined; } },
+  get(s, k) { return this.run(s, 'readonly', (o) => o.get(k)); }, put(s, k, v) { return this.run(s, 'readwrite', (o) => o.put(v, k)); },
+};
+
+/* ---------- state ---------- */
+const FXN = ['Echo', 'Flanger', 'Reverb', 'Gate', 'Crush'];
+const mk = (i) => ({
+  i, k: AB[i], track: null, busy: '', len: 0, sr: 44100, pos: 0, show: 0, rate: 0, playing: false, scrub: false, peak: 0, vu: 0,
+  cue: 0, hold: false, hot: [null, null, null, null], loop: { a: null, b: null, on: false }, ll: 4,
+  v: { gain: 0.5, hi: 0.5, mid: 0.5, lo: 0.5, vol: 0.8, fxamt: 0.5, fxpar: 0.5, filt: 0.5 },
+  kill: { hi: false, mid: false, lo: false }, pfl: false, key: false, fxon: false, fx: 0, filton: false, scratch: false,
+  ratio: 1, wait: false, lastF: null, bpm: 0, grid: 0, trim: 1, taps: [], sel: false, wave: null, nb: 0, tiles: {}, ovr: false, token: 0,
+});
+const D = [mk(0), mk(1)];
+const M = { master: 0.8, phmix: 0.4, phvol: 0.7, xf: 0.5, l: 0, r: 0 };
+let map = LS.get('map', null); if (!map || typeof map !== 'object' || Object.keys(map).length < 30) map = { ...HW_DEFAULT };
+const per = (d) => (d.bpm ? 60 * d.sr / d.bpm : 0);
+const eff = (d) => d.bpm * d.ratio;
+const snap = (d, p) => { const q = per(d); return cfg.snap && q ? Math.max(0, d.grid + Math.round((p - d.grid) / q) * q) : p; };
+const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+
+let toastT; const toast = (t, ms = 3200) => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), ms); };
+
+/* ---------- background analysis ---------- */
+const Work = {
+  w: null, n: 0, jobs: {},
+  init() {
+    if (this.w || this.local) return;
+    const src = $('#src-analysis').textContent;
+    try {
+      this.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      this.w.onmessage = (e) => { const j = this.jobs[e.data.id]; delete this.jobs[e.data.id]; if (j) e.data.err ? j[1](new Error(e.data.err)) : j[0](e.data.r); };
+      this.w.onerror = () => { this.w = null; this.fallback(src); Object.values(this.jobs).forEach((j) => j[2] && j[0](j[2]())); this.jobs = {}; };
+    } catch (e) { this.fallback(src); }
+  },
+  fallback(src) { this.local = new Function(src + '\nreturn{analyzeTrack,makeDemo}')(); },
+  run(m, tr) { this.init(); if (this.local) return Promise.resolve(m.op === 'demo' ? this.local.makeDemo(m.kind, m.sr) : this.local.analyzeTrack(m.x, m.sr, m.hint)); return new Promise((ok, no) => { m.id = ++this.n; this.jobs[m.id] = [ok, no]; this.w.postMessage(m, tr || []); }); },
+};
+
+/* ---------- sound ----------
+   Two ways out with the same engine: 'web' plays through the computer's sound outputs, 'deck' hands the sound to
+   OmniDeck.exe, which sends it straight to the deck. Tracks move along when the way changes. */
+const SR = 44100;
+const AU = { mode: null, ctx: null, node: null, w: null, dec: null };
+const decoder = () => AU.dec || (AU.dec = new OfflineAudioContext(2, 1, SR));
+async function startWeb() {
+  const ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: SR });
+  /* Chrome only accepts the engine as a data: address when the page is opened from disk */
+  const src = $('#src-engine').textContent;
+  try { await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(src)); } catch (e) { try { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); } catch (e2) { ctx.close(); throw e; } }
+  AU.node = new AudioWorkletNode(ctx, 'omni-engine', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 2] });
+  AU.node.port.onmessage = (e) => fromEngine(e.data); AU.node.onprocessorerror = () => toast('The sound engine stopped. Reload the page with F5.', 9000);
+  AU.ctx = ctx; await route();
+  ctx.onstatechange = () => { if (ctx.state === 'interrupted' || (ctx.state === 'suspended' && AU.mode === 'web')) ctx.resume().catch(() => {}); };
+  if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
+}
+function startDeck() {
+  AU.w = new Worker(URL.createObjectURL(new Blob([ENGINE_HOST($('#src-engine').textContent)], { type: 'text/javascript' })));
+  AU.w.onmessage = (e) => fromEngine(e.data); AU.w.onerror = (e) => toast('The sound engine stopped (' + e.message + '). Reload the page with F5.', 9000);
+  AU.w.postMessage({ host: 'start', url: 'ws://' + location.host + '/audio', swap: cfg.swap });
+}
+const wantDeck = () => cfg.direct && bridge.ready && bridge.dev.sound;
+let going = null;
+/* Make sure sound runs; several callers at once share one start */
+function audioStart(mode) {
+  const want = mode || (AU.mode ? AU.mode : wantDeck() ? 'deck' : 'web');
+  if (AU.mode === want) { if (want === 'web' && AU.ctx.state !== 'running') AU.ctx.resume().catch(() => {}); return Promise.resolve(); }
+  if (going) return going.then(() => audioStart(mode)); return (going = change(want).finally(() => { going = null; }));
+}
+async function change(want) {
+  let old = null; const was = AU.mode, play = D.map((d) => d.playing);
+  if (was) { old = await new Promise((ok) => { AU.onDump = ok; tell({ t: 'dump' }); setTimeout(() => ok(null), 4000); }); AU.onDump = null; if (was === 'web') { const c = AU.ctx; AU.node.disconnect(); AU.ctx = AU.node = null; AU.mode = null; $('#phones').pause(); c.close().catch(() => {}); } else { AU.w.postMessage({ host: 'stop' }); const w = AU.w; setTimeout(() => w.terminate(), 300); AU.w = null; AU.mode = null; } }
+  try { if (want === 'web') await startWeb(); else startDeck(); AU.mode = want; } catch (e) { if (want === 'deck' || was !== 'deck') throw e; startDeck(); AU.mode = 'deck'; }
+  D.forEach(pushAll); pushMaster();
+  if (old) old.forEach((o, i) => { const d = D[i]; if (!o.L) return; tell({ t: 'load', d: i, L: o.L, R: o.R, bpm: d.bpm, grid: d.grid, trim: cfg.level ? d.trim : 1, pos: o.pos, playing: play[i] }, o.R ? [o.L.buffer, o.R.buffer] : [o.L.buffer]); setp(d, 'pitch', d.ratio); if (d.loop.on) setLoop(d); });
+  if (was && recording) tell({ t: 'rec', on: true }); paintLink();
+}
+const tell = (m, tr) => { if (AU.mode === 'deck' || (!AU.mode && AU.w)) AU.w.postMessage(m, tr || []); else if (AU.node) AU.node.port.postMessage(m, tr || []); };
+const setp = (d, k, v) => tell({ t: 'p', d: d.i, k, v });
+async function route() {
+  const { ctx, node } = AU; if (!ctx) return; let note = '';
+  node.disconnect(); if (AU.parts) AU.parts.forEach((p) => p.disconnect()); AU.parts = [];
+  const ph = $('#phones'); ph.pause(); ph.srcObject = null;
+  if (ctx.setSinkId) { try { await ctx.setSinkId(cfg.master || ''); } catch (e) { cfg.master = ''; note = 'The chosen speaker output is not available, so sound goes to the normal output of this computer.'; try { await ctx.setSinkId(''); } catch (e2) { /* keep */ } } }
+  const out = ctx.destination, max = out.maxChannelCount; let mode = cfg.phones;
+  if (mode === '34' && max < 4) { mode = 'off'; note = 'This output has no channels 3 and 4, so headphone cue is off.'; }
+  out.channelCount = mode === '34' ? 4 : Math.min(2, max); out.channelInterpretation = mode === '34' ? 'discrete' : 'speakers';
+  const use = (n) => { AU.parts.push(n); return n; };
+  if (mode === '34') { const a = use(ctx.createChannelSplitter(2)), b = use(ctx.createChannelSplitter(2)), m = use(ctx.createChannelMerger(4)); node.connect(a, 0); node.connect(b, 1); a.connect(m, 0, 0); a.connect(m, 1, 1); b.connect(m, 0, 2); b.connect(m, 1, 3); m.connect(out); }
+  else if (mode === 'split') { const mono = () => use(new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers' })), a = mono(), b = mono(), m = use(ctx.createChannelMerger(2)); node.connect(a, 0); node.connect(b, 1); b.connect(m, 0, 0); a.connect(m, 0, 1); m.connect(out); }
+  else node.connect(out, 0);
+  if (mode.startsWith('dev:')) { const s = use(ctx.createMediaStreamDestination()); node.connect(s, 1); ph.srcObject = s.stream; try { await ph.setSinkId(mode.slice(4)); await ph.play(); } catch (e) { note = 'The chosen headphone output is not available, so headphone cue is off.'; ph.srcObject = null; } }
+  AU.note = note; if (note) toast(note, 6000);
+}
+
+/* knob positions to loudness */
+const G = {
+  gain: (x) => (x < 0.5 ? Math.pow(2 * x, 2) : Math.pow(10, (2 * x - 1) * 12 / 20)), eq: (x) => (x < 0.5 ? Math.pow(2 * x, 1.8) : 1 + (2 * x - 1)),
+  vol: (x) => Math.pow(x, 1.6), master: (x) => Math.pow(x / 0.8, 1.7), ph: (x) => Math.pow(x, 1.7) * 1.6,
+};
+function push(d, k) {
+  const v = d.v[k];
+  if (k === 'gain') setp(d, 'gain', G.gain(v)); else if (k === 'vol') setp(d, 'vol', G.vol(v));
+  else if (k === 'hi' || k === 'mid' || k === 'lo') setp(d, k, d.kill[k] ? 0 : G.eq(v));
+  else if (k === 'filt') setp(d, 'filt', (v - 0.5) * 2);
+  else if (k === 'fxamt') tell({ t: 'fx', d: d.i, k: 'amt', v }); else if (k === 'fxpar') tell({ t: 'fx', d: d.i, k: 'par', v });
+}
+function pushAll(d) { Object.keys(d.v).forEach((k) => push(d, k)); setp(d, 'pfl', d.pfl); setp(d, 'keylock', d.key); setp(d, 'filtOn', d.filton); setp(d, 'pitch', d.ratio); setp(d, 'scratchOn', d.scratch); setp(d, 'trim', cfg.level ? d.trim : 1); tell({ t: 'fx', d: d.i, k: 'type', v: d.fx }); tell({ t: 'fx', d: d.i, k: 'on', v: d.fxon }); }
+function pushMaster() { tell({ t: 'm', k: 'master', v: G.master(M.master) }); tell({ t: 'm', k: 'phmix', v: M.phmix }); tell({ t: 'm', k: 'phvol', v: G.ph(M.phvol) }); tell({ t: 'm', k: 'xf', v: M.xf }); tell({ t: 'm', k: 'cut', v: cfg.cut }); }
+function fromEngine(m) {
+  if (m.t === 's') {
+    [m.a, m.b].forEach((s, i) => { const d = D[i]; d.pos = s[0]; d.rate = s[1]; d.peak = Math.max(d.peak, s[3]); d.scrub = !!s[4]; d.at = performance.now(); });
+    M.l = Math.max(M.l, m.m[0]); M.r = Math.max(M.r, m.m[1]); AU.beat = performance.now();
+    if (AU.beat - lightT > 60) lights(); /* also while the window is minimised */
+  } else if (m.t === 'dump') { if (AU.onDump) AU.onDump(m.D); } else if (m.t === 'rec') recData(m); else if (m.t === 'end') { D[m.d].playing = false; D[m.d].hold = false; } else if (m.t === 'pitch') { const d = D[m.d]; d.ratio = m.r; d.wait = true; paintPitch(d); }
+}
+
+/* ---------- decks ---------- */
+const jumpTo = (d, p, op = 'seek') => { p = cl(p, 0, d.len); d.pos = p; tell({ t: op, d: d.i, pos: p }); };
+function setPlay(d, on) { if (!d.track || d.busy) return; d.playing = on; tell({ t: 'play', d: d.i, on }); }
+const saveTrack = (d) => { const t = d.track; if (!t || !t.info) return; Object.assign(t.info, { bpm: d.bpm, grid: d.grid, cue: d.cue, hot: d.hot, sr: d.sr }); DB.put('tracks', t.key, t.info); };
+const setLoop = (d, go) => { const l = d.loop; tell({ t: 'loop', d: d.i, a: l.a || 0, b: l.b || 0, on: l.on, go }); marks(d); };
+function autoLoop(d) { const q = per(d); if (!q) return toast('This needs the tempo first. Tap it with TAP.'); if (d.loop.on) { d.loop.on = false; return setLoop(d); } const a = Math.max(0, d.grid + Math.floor((d.pos - d.grid) / q + 0.02) * q); d.loop = { a, b: a + d.ll * q, on: true }; setLoop(d); }
+function loopLen(d, f) { d.ll = cl(d.ll * f, 0.25, 64); if (d.loop.on && d.loop.a !== null) { const q = per(d); d.loop.b = q ? d.loop.a + d.ll * q : d.loop.a + (d.loop.b - d.loop.a) * f; setLoop(d, true); } paintLoop(d); }
+function hot(d, n, clear) { if (!d.track) return; if (clear) d.hot[n] = null; else if (d.hot[n] === null) d.hot[n] = snap(d, d.pos); else return jumpTo(d, d.hot[n]); saveTrack(d); marks(d); }
+function setPitch(d, r) { d.ratio = cl(r, 0.4, 2); setp(d, 'pitch', d.ratio); paintPitch(d); }
+const pitchX = (d) => cl(0.5 + (d.ratio - 1) / cfg.range / 2, 0, 1);
+/* After SYNC the slider on the deck is in the wrong place: it takes over again once it reaches the real tempo */
+function pitchFader(d, x, hw) {
+  const r = 1 + (x - 0.5) * 2 * cfg.range; if (!hw) { d.wait = false; return setPitch(d, r); }
+  if (d.wait) { const was = d.lastF; d.lastF = r; if (!(Math.abs(r - d.ratio) < 0.0015 || (was !== null && (was - d.ratio) * (r - d.ratio) <= 0))) return paintPitch(d); d.wait = false; }
+  d.lastF = r; setPitch(d, r);
+}
+function tap(d) {
+  const t = performance.now(), T = d.taps; if (T.length && t - T[T.length - 1] > 2000) T.length = 0; T.push(t); if (T.length > 12) T.shift();
+  if (T.length < 4) return; const b = 60000 * (T.length - 1) / (t - T[0]) / (d.playing ? d.ratio : 1);
+  if (b > 40 && b < 240) { d.bpm = Math.round(b * 100) / 100; if (d.playing) d.grid = d.pos % per(d); gridSet(d); }
+}
+function gridSet(d) { tell({ t: 'grid', d: d.i, bpm: d.bpm, grid: d.grid }); if (d.track) { d.track.bpm = d.bpm; } saveTrack(d); d.tiles = {}; paintRows(); }
+function sync(d) { const o = D[1 - d.i]; if (!d.track || !o.track) return toast('Load a track on both decks to sync them.'); if (!d.bpm || !o.bpm) return toast('No tempo found for one of the tracks. Tap it with TAP.'); tell({ t: 'sync', d: d.i }); }
+
+/* ---------- one entry point for every control: screen, keyboard and deck all end up here ----------
+   kind: 'btn' (v 1 pressed, 0 released), 'abs' (v 0..1), 'rel' (v steps) */
+const PARAM = { gain: 1, hi: 1, mid: 1, lo: 1, vol: 1, fxamt: 1, fxpar: 1, filt: 1 };
+const shift = { on: false, used: false };
+function act(id, kind, v, hw) {
+  const [c, k] = id.split('.');
+  if (c === 'm') return actMaster(k, kind, v);
+  const d = D[c === 'a' ? 0 : 1], down = kind === 'btn' && v > 0, sh = shift.on; if (sh && kind !== 'btn') { if (k === 'jog') shift.used = true; } else if (sh && down) shift.used = true;
+  if (PARAM[k]) {
+    if (k === 'filt' && kind === 'rel' && !d.filton) return;
+    d.v[k] = kind === 'rel' ? cl(d.v[k] + v / 48, 0, 1) : kind === 'abs' ? cl(v, 0, 1) : d.v[k]; push(d, k); return paintV(d.k + '.' + k, d.v[k], d);
+  }
+  switch (k) {
+    case 'pitch': if (kind === 'abs') pitchFader(d, v, hw); break;
+    case 'fine': if (kind === 'rel') { d.wait = true; setPitch(d, d.ratio + v * 0.0002); } break;
+    case 'jog': if (kind !== 'rel' || !d.track) break; if (sh) jumpTo(d, d.pos + v * d.sr * 0.35); else tell({ t: 'jog', d: d.i, n: v * cfg.jog }); break;
+    case 'play': if (down) { if (d.hold) d.hold = false; else setPlay(d, !d.playing); } break;
+    case 'cue':
+      if (!d.track || d.busy) break;
+      if (down) { if (d.playing && !d.hold) { d.playing = false; jumpTo(d, d.cue, 'stopat'); } else { d.hold = d.playing = true; jumpTo(d, d.cue, 'playfrom'); } } else if (d.hold) { d.hold = d.playing = false; jumpTo(d, d.cue, 'stopat'); }
+      break;
+    case 'setcue': if (down && d.track) { d.cue = d.playing ? snap(d, d.pos) : d.pos; saveTrack(d); marks(d); } break;
+    case 'pfl': if (down) { d.pfl = !d.pfl; setp(d, 'pfl', d.pfl); if (d.pfl && AU.mode !== 'deck' && cfg.phones === 'off' && !act.told) { act.told = true; toast('Headphone cue has no output yet. Choose one under Sound outputs.', 5000); } } break;
+    case 'key': if (down) { d.key = !d.key; setp(d, 'keylock', d.key); } break;
+    case 'sync': if (down) sync(d); break;
+    case 'fxsel': d.sel = down; if (down) { d.fx = (d.fx + 1) % FXN.length; tell({ t: 'fx', d: d.i, k: 'type', v: d.fx }); paintFx(d); } break;
+    case 'fxon': if (down) { d.fxon = !d.fxon; tell({ t: 'fx', d: d.i, k: 'on', v: d.fxon }); } break;
+    case 'filton': if (down) { d.filton = !d.filton; setp(d, 'filtOn', d.filton); if (!d.filton) { d.v.filt = 0.5; push(d, 'filt'); paintV(d.k + '.filt', 0.5, d); } } break;
+    case 'tap': if (down) tap(d); break;
+    case 'bend-': case 'bend+': { const s = k === 'bend+' ? 1 : -1; if (sh) { if (down && per(d)) jumpTo(d, d.pos + s * 4 * per(d)); } else { d['b' + s] = down; setp(d, 'bend', down ? s * 0.03 : 0); } break; }
+    case 'loopin': if (!down || !d.track) break; if (sh) { loopLen(d, 0.5); break; } d.loop = { a: snap(d, d.pos), b: null, on: false }; setLoop(d); break;
+    case 'loopout': {
+      if (!down || !d.track) break; if (sh) { loopLen(d, 2); break; } const l = d.loop;
+      if (l.on) l.on = false; else if (l.a !== null && l.b !== null) { l.on = true; return setLoop(d, true); } else if (l.a !== null) { let b = snap(d, d.pos); if (b <= l.a) b = l.a + (per(d) || d.sr / 2); l.b = b; l.on = true; if (per(d)) { d.ll = (b - l.a) / per(d); paintLoop(d); } } else return autoLoop(d);
+      setLoop(d); break;
+    }
+    case 'load': if (!down) break; if (sh) { act(d.k + '.scratch', 'btn', 1); toast('Deck ' + d.k.toUpperCase() + ': wheel now ' + (d.scratch ? 'scratches' : 'nudges') + ' while playing'); } else Lib.load(d); break;
+    case 'scratch': if (down) { d.scratch = !d.scratch; setp(d, 'scratchOn', d.scratch); } break;
+    case 'killhi': case 'killmid': case 'killlo': if (down) { const b = k.slice(4); d.kill[b] = !d.kill[b]; push(d, b); } break;
+    default: break;
+  }
+}
+function actMaster(k, kind, v) {
+  const down = kind === 'btn' && v > 0;
+  if (k === 'master' || k === 'phmix' || k === 'phvol' || k === 'xf') { M[k] = kind === 'rel' ? cl(M[k] + v / 48, 0, 1) : cl(v, 0, 1); pushMaster(); return paintV('m.' + k, M[k]); }
+  if (k === 'track' && kind === 'rel') { if (shift.on) shift.used = true; Lib.move(shift.on ? v * 10 : v); }
+  if (k === 'push' && down) { if (Lib.dir) Lib.focus(false); else { const f = D.find((d) => !d.track) || D.find((d) => !d.playing); if (f) Lib.load(f); else toast('Both decks are playing. Stop one, then load.'); } }
+  if (k === 'dir') { if (down) { shift.on = true; shift.used = false; } else { shift.on = false; if (!shift.used) Lib.focus(!Lib.dir); } }
+}
+
+/* ---------- messages from the deck ---------- */
+const NAMES = { pfl: 'Headphone cue', key: 'Key lock', sync: 'Sync', pitch: 'Pitch slider', cue: 'Cue', setcue: 'Set cue', play: 'Play', fxamt: 'FX amount', fxsel: 'FX select', fxpar: 'FX parameter', fxon: 'FX on/off', filt: 'Filter amount', filton: 'Filter on/off', fine: 'Fine pitch', tap: 'Tap', 'bend-': 'Pitch bend \u2212', 'bend+': 'Pitch bend +', loopin: 'Loop in', loopout: 'Loop out', jog: 'Jog wheel', load: 'Load track', vol: 'Volume', gain: 'Gain', hi: 'Treble', killhi: 'Treble push', mid: 'Mid', killmid: 'Mid push', lo: 'Bass', killlo: 'Bass push', scratch: 'Scratch mode', master: 'Master', phmix: 'Headphone mix', phvol: 'Headphone volume', track: 'Track knob', push: 'Track knob push', dir: 'Directory', xf: 'Crossfader' };
+const nameOf = (id) => { const [c, k] = id.split('.'); return NAMES[k] + (c === 'm' ? '' : ', deck ' + c.toUpperCase()); };
+const teach = { on: false, id: null };
+const pos7 = (v) => (v <= 63 ? v / 63 * 0.5 : 0.5 + (v - 64) / 63 * 0.5);
+let sigT, count = 0;
+const link = new DeckLink({
+  state() { paintLink(); if (link.up) { lit = {}; sweep().then(askKnobs); } else if (chk.on) chk.stop(); if ($('#dlg').open && dlgKind === 'connect') connectDialog(); },
+  bridge(b) { bridge.midi(b); },
+  message([st, n, v]) {
+    const ty = st & 0xf0; let key; if (ty === 0x90 || ty === 0x80) key = 'n' + n; else if (ty === 0xb0) key = 'c' + n; else return;
+    if (ty === 0x80) v = 0; count++;
+    if (teach.on && teach.id) { if (key[0] === 'n' && !v) return; for (const q in map) if (map[q] === teach.id) delete map[q]; map[key] = teach.id; LS.set('map', map); toast(nameOf(teach.id) + ' is set.'); teach.id = null; lit = {}; return paintTeach(); }
+    let id = map[key]; if (id && cfg.jogswap && id.endsWith('.jog')) id = (id[0] === 'a' ? 'b' : 'a') + '.jog';
+    $('#sig').textContent = id ? nameOf(id) + (key[0] === 'c' ? '  ' + v : v ? '' : ' released') : 'Unknown control: ' + (key[0] === 'n' ? 'button ' : 'knob ') + n;
+    $('#link').classList.add('act'); clearTimeout(sigT); sigT = setTimeout(() => $('#link').classList.remove('act'), 90);
+    if (chk.on) return chk.got(id, n, key[0], v);
+    if (!id || teach.on) return;
+    if (key[0] === 'n') return act(id, 'btn', v ? 1 : 0, true);
+    if (RELATIVE.has(n)) return act(id, 'rel', (v > 63 ? v - 128 : v) * (cfg.jogrev && id.endsWith('.jog') ? -1 : 1), true);
+    let x = pos7(v); if (id === 'm.xf' && cfg.xfrev) x = 1 - x; if (id.endsWith('.pitch') && !cfg.pitrev) x = 1 - x; /* the deck counts up towards minus */ act(id, 'abs', x, true);
+  },
+});
+
+/* The deck can report where its knobs and sliders stand (all but the right volume slider), so screen and deck agree from the start */
+const KNOBS = [0xf0, 0x00, 0x01, 0x3f, 0x00, 0x74, 0x60, 0x00, 0x04, 0x00, 0x0d, 0x00, 0x00, 0xf7];
+const askKnobs = () => { if (link.up) link.send(KNOBS); };
+
+/* ---------- lights: the buttons on screen and on the deck always show the same thing ---------- */
+let lit = {};
+const lamp = (id) => { const key = Object.keys(map).find((q) => map[q] === id), p = (key && HW_DEFAULT[key]) || id; return LIGHTS[p]; };
+let sweeping = false;
+async function sweep() { if (sweeping) return; sweeping = true; const all = Object.values(LIGHTS); for (const n of all) { link.send([0x90, n, 100]); await new Promise((r) => setTimeout(r, 14)); } for (const n of all) { link.send([0x90, n, 0]); await new Promise((r) => setTimeout(r, 9)); } lit = {}; sweeping = false; }
+let lightT = 0;
+function lights() {
+  const t = lightT = performance.now(); if (chk.on) return; const slow = t % 1000 < 500, fast = t % 280 < 140, L = {};
+  D.forEach((d) => {
+    const o = D[1 - d.i], p = d.k + '.', q = per(d), ph = q ? ((d.pos - d.grid) / q) % 1 : 1, left = (d.len - d.pos) / d.sr / d.ratio, has = !!d.track && !d.busy;
+    L[p + 'pfl'] = d.pfl; L[p + 'key'] = d.key; L[p + 'fxon'] = d.fxon; L[p + 'fxsel'] = d.sel; L[p + 'filton'] = d.filton; L[p + 'scratch'] = d.scratch;
+    L[p + 'play'] = d.playing ? (left < 20 ? fast : true) : has && slow; L[p + 'cue'] = d.hold || (has && !d.playing && Math.abs(d.pos - d.cue) < 400);
+    L[p + 'setcue'] = has && d.cue > 0 && Math.abs(d.cue - d.grid) > 2; L[p + 'tap'] = d.playing && ph >= 0 && ph < 0.2; L[p + 'centre'] = Math.abs(d.ratio - 1) < 0.0002;
+    let s = false; if (d.track && o.track && d.bpm && o.bpm) { const r = eff(d) / eff(o); s = [0.5, 1, 2].some((m) => Math.abs(r / m - 1) < 0.0004); } L[p + 'sync'] = s;
+    L[p + 'bend-'] = !!d['b-1']; L[p + 'bend+'] = !!d.b1; L[p + 'loopin'] = d.loop.a !== null && (d.loop.b !== null || slow); L[p + 'loopout'] = d.loop.on; L[p + 'auto'] = d.loop.on;
+    L[p + 'load'] = d.busy ? fast : !d.track; L[p + 'killhi'] = d.kill.hi; L[p + 'killmid'] = d.kill.mid; L[p + 'killlo'] = d.kill.lo;
+  });
+  L['m.dir'] = Lib.dir || shift.on;
+  if (sweeping) return;
+  for (const id in L) if (lit[id] !== L[id]) {
+    lit[id] = L[id]; const on = L[id], e = UI.b[id]; if (e) e.classList.toggle('on', on);
+    if (id.includes('.kill')) { const kn = UI.v[id.replace('kill', '')]; if (kn) kn.classList.toggle('kill', on); }
+    if (link.up) { const n = lamp(id); if (n) link.send([0x90, n, on ? 100 : 0]); }
+  }
+}
+
+/* ---------- music library ---------- */
+const AUDIO = /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|mp4|webm)$/i;
+const Lib = {
+  all: [], view: [], dirs: [], cur: 'All tracks', sel: 0, dir: false, sort: 'title', asc: true, roots: [],
+  async add(list, root) {
+    const have = new Set(this.all.map((t) => t.key)); let n = 0;
+    for (const { file, handle, folder, name, size } of list) {
+      const nm = name || file.name; if (!AUDIO.test(nm)) continue; const key = folder + '/' + nm + (size || (file && file.size) ? ':' + (size || file.size) : ''); if (have.has(key)) continue; have.add(key);
+      const base = nm.replace(AUDIO, ''), m = base.match(/^(?:\d+[\s.\-_]+)?(.+?)\s+[-\u2013]\s+(.+)$/); const t = { key, file, handle, folder, name: nm, title: m ? m[2] : base, artist: m ? m[1] : '', bpm: 0, dur: 0 };
+      this.all.push(t); n++;
+    }
+    this.refresh(); this.details(); if (root) toast(n + (n === 1 ? ' track' : ' tracks') + ' added'); return n;
+  },
+  async details() { /* saved results first, then titles from the files themselves */
+    if (this.reading) return; this.reading = true; let c = 0;
+    for (const t of this.all) {
+      if (t.seen || t.demo !== undefined) continue; t.seen = true;
+      const i = await DB.get('tracks', t.key); if (i) { t.info = i; t.bpm = i.bpm || 0; t.dur = i.dur || 0; if (i.title) { t.title = i.title; t.artist = i.artist || t.artist; } }
+      if (!i || !i.tagged) { try { const f = await getFile(t), g = await readTags(f); if (g.title) { t.title = g.title; if (g.artist) t.artist = g.artist; } if (g.bpm) t.hint = g.bpm; t.info = Object.assign(t.info || {}, { title: t.title, artist: t.artist, tagged: 1 }); DB.put('tracks', t.key, t.info); } catch (e) { /* unreadable: the file name stays */ } }
+      if (++c % 40 === 0) { this.refresh(true); await new Promise((r) => setTimeout(r)); }
+    }
+    this.reading = false; this.refresh(true);
+  },
+  refresh(keep) {
+    const cur = this.view[this.sel]; this.dirs = ['All tracks', ...new Set(this.all.map((t) => t.folder))]; if (!this.dirs.includes(this.cur)) this.cur = 'All tracks';
+    const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    this.view = this.all.filter((t) => (this.cur === 'All tracks' || t.folder === this.cur) && q.every((w) => (t.title + ' ' + t.artist + ' ' + t.name).toLowerCase().includes(w)));
+    const k = this.sort, s = this.asc ? 1 : -1; this.view.sort((a, b) => (typeof a[k] === 'number' ? (a[k] || 1e9) - (b[k] || 1e9) : String(a[k]).localeCompare(String(b[k]), undefined, { numeric: true, sensitivity: 'base' })) * s);
+    const i = keep || cur ? this.view.indexOf(cur) : -1; this.sel = i >= 0 ? i : cl(this.sel, 0, Math.max(0, this.view.length - 1)); paintLib();
+  },
+  move(n) { if (this.dir) { const i = cl(this.dirs.indexOf(this.cur) + Math.sign(n), 0, this.dirs.length - 1); this.cur = this.dirs[i]; this.sel = 0; this.refresh(); $('#fold .cur')?.scrollIntoView({ block: 'nearest' }); } else { this.sel = cl(this.sel + n, 0, Math.max(0, this.view.length - 1)); this.see(); } },
+  see() { const r = $('#rows'), y = this.sel * 27; if (y < r.scrollTop) r.scrollTop = y; else if (y + 27 > r.scrollTop + r.clientHeight) r.scrollTop = y + 27 - r.clientHeight; paintRows(); },
+  focus(v) { this.dir = v; $('#lib').classList.toggle('dir', v); },
+  load(d) { const t = this.view[this.sel]; if (t) loadTrack(d, t); else toast('The list is empty. Add a music folder first.'); },
+};
+[0, 1].forEach((k) => Lib.all.push({ key: 'demo' + k, demo: k, folder: 'Built-in practice loops', title: k ? 'Practice loop, faster' : 'Practice loop, slower', artist: 'OmniDeck', bpm: k ? 128 : 124, dur: k ? 90 : 93, name: '' }));
+const getFile = async (t) => t.file || t.handle.getFile();
+
+/* titles from MP3 (ID3v2) and FLAC files */
+async function readTags(f) {
+  const h = new Uint8Array(await f.slice(0, 262144).arrayBuffer()), out = {}, dec = (e, b) => { const s = new TextDecoder(['windows-1252', 'utf-16', 'utf-16be', 'utf-8'][e] || 'utf-8').decode(b); return s.replace(/\0[\s\S]*$/, '').trim(); };
+  if (h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33) {
+    const v = h[3], sz = (a, s) => (s ? (h[a] << 21) | (h[a + 1] << 14) | (h[a + 2] << 7) | h[a + 3] : ((h[a] << 24) | (h[a + 1] << 16) | (h[a + 2] << 8) | h[a + 3]) >>> 0), end = Math.min(h.length, 10 + sz(6, true)); let p = 10; if (h[5] & 0x40) p += v === 4 ? sz(10, true) : 4 + sz(10, false);
+    const want = v === 2 ? { TT2: 'title', TP1: 'artist', TBP: 'bpm' } : { TIT2: 'title', TPE1: 'artist', TBPM: 'bpm' };
+    while (p + 10 < end && h[p]) { const l = v === 2 ? 3 : 4, id = String.fromCharCode(...h.subarray(p, p + l)), n = v === 2 ? (h[p + 3] << 16) | (h[p + 4] << 8) | h[p + 5] : sz(p + 4, v === 4), q = p + (v === 2 ? 6 : 10); if (want[id] && n > 1 && q + n <= h.length) out[want[id]] = dec(h[q], h.subarray(q + 1, q + n)); p = q + n; if (n <= 0 && !want[id]) break; }
+  } else if (h[0] === 0x66 && h[1] === 0x4c && h[2] === 0x61 && h[3] === 0x43) {
+    const dv = new DataView(h.buffer); let p = 4;
+    while (p + 4 < h.length) { const last = h[p] & 128, ty = h[p] & 127, n = (h[p + 1] << 16) | (h[p + 2] << 8) | h[p + 3]; p += 4; if (ty === 4 && p + n <= h.length) { let o = p + 4 + dv.getUint32(p, true), c = dv.getUint32(o, true); o += 4; while (c-- > 0 && o + 4 < p + n) { const z = dv.getUint32(o, true), s = new TextDecoder().decode(h.subarray(o + 4, o + 4 + z)), e = s.indexOf('='), k = s.slice(0, e).toUpperCase(); if (k === 'TITLE') out.title = s.slice(e + 1); if (k === 'ARTIST') out.artist = s.slice(e + 1); if (k === 'BPM') out.bpm = s.slice(e + 1); o += 4 + z; } } p += n; if (last) break; }
+  }
+  if (out.bpm) out.bpm = parseFloat(out.bpm) || 0; return out;
+}
+async function decode(t) {
+  if (t.demo !== undefined) { const r = await Work.run({ op: 'demo', kind: t.demo, sr: SR }); return { L: r.L, R: r.R, sr: SR }; }
+  const f = await getFile(t); let b; try { b = await decoder().decodeAudioData(await f.arrayBuffer()); } catch (e) { throw new Error(e.name === 'NotFoundError' || e.name === 'NotReadableError' ? 'The file was moved or deleted: ' + t.name : 'The browser cannot play this file type: ' + t.name); }
+  const L = b.getChannelData(0).slice(), R = b.numberOfChannels > 1 ? b.getChannelData(1).slice() : null; return { L, R, sr: b.sampleRate };
+}
+const mono = (a) => { const { L, R } = a, m = new Float32Array(L.length); if (R) for (let i = 0; i < m.length; i++) m[i] = (L[i] + R[i]) * 0.5; else m.set(L); return m; };
+async function loadTrack(d, t) {
+  try { await audioStart(); } catch (e) { return toast('Sound could not start: ' + e.message); }
+  if (d.playing) return toast('Deck ' + d.k.toUpperCase() + ' is still playing. Stop it, then load.');
+  const tk = ++d.token; d.busy = 'Loading\u2026'; d.wave = null; d.tiles = {}; d.track = t; d.len = 0; d.pos = d.show = 0; d.loop = { a: null, b: null, on: false }; d.hot = [null, null, null, null]; d.cue = 0; d.bpm = 0; d.taps = []; tell({ t: 'unload', d: d.i }); paintInfo(d); marks(d);
+  try {
+    const a = await decode(t); if (tk !== d.token) return; const x = mono(a), i = t.info || (t.info = {});
+    d.sr = a.sr; d.len = a.L.length; t.dur = d.len / d.sr; const k = i.sr ? a.sr / i.sr : 1; d.bpm = i.bpm || 0; d.grid = (i.grid || 0) * k; d.trim = i.trim || 1; d.cue = (i.cue || 0) * k; if (i.hot) d.hot = i.hot.map((h) => (h === null ? null : h * k));
+    tell({ t: 'load', d: d.i, L: a.L, R: a.R, bpm: d.bpm, grid: d.grid, trim: cfg.level ? d.trim : 1, pos: d.cue }, a.R ? [a.L.buffer, a.R.buffer] : [a.L.buffer]);
+    d.pos = d.show = d.cue; d.busy = ''; paintInfo(d); marks(d);
+    const r = await Work.run({ op: 'an', x, sr: d.sr, hint: t.hint || 0 }, [x.buffer]); if (tk !== d.token) return;
+    d.wave = r.wave; d.nb = r.nb; d.ovr = true; d.trim = r.trim; setp(d, 'trim', cfg.level ? r.trim : 1);
+    if (!d.bpm) { d.bpm = r.bpm; d.grid = r.grid; if (!i.cue && r.bpm) { d.cue = r.grid; if (!d.playing && d.pos < 1) jumpTo(d, d.cue); } }
+    Object.assign(i, { trim: r.trim, dur: t.dur }); t.bpm = d.bpm; tell({ t: 'grid', d: d.i, bpm: d.bpm, grid: d.grid }); if (t.demo === undefined) saveTrack(d); paintInfo(d); marks(d); paintRows();
+  } catch (e) { if (tk !== d.token) return; d.busy = ''; d.track = null; paintInfo(d); toast(e.message, 5000); }
+}
+async function findAll() {
+  if (Lib.scan) { Lib.scan = false; return; }
+  Lib.scan = true; const list = Lib.view.filter((t) => !t.bpm); let n = 0; $('#bbpm').textContent = 'Stop finding BPMs';
+  for (const t of list) { if (!Lib.scan) break; $('#cnt').textContent = 'Finding BPMs: ' + ++n + ' of ' + list.length; try { const a = await decode(t), r = await Work.run({ op: 'an', x: mono(a), sr: a.sr, hint: t.hint || 0 }); t.bpm = r.bpm; t.dur = a.L.length / a.sr; t.info = Object.assign(t.info || {}, { bpm: r.bpm, grid: r.grid, trim: r.trim, dur: t.dur, sr: a.sr }); DB.put('tracks', t.key, t.info); } catch (e) { t.dur = 0; } paintRows(); }
+  Lib.scan = false; $('#bbpm').textContent = 'Find all BPMs'; Lib.refresh(true);
+}
+async function walk(h, path, out) { for await (const e of h.values()) { if (e.kind === 'directory') await walk(e, path + ' / ' + e.name, out); else if (AUDIO.test(e.name)) out.push({ handle: e, folder: path, name: e.name }); } return out; }
+async function openRoot(h, ask) { if (ask && (await h.queryPermission({ mode: 'read' })) !== 'granted' && (await h.requestPermission({ mode: 'read' })) !== 'granted') return; toast('Reading ' + h.name + '\u2026'); await Lib.add(await walk(h, h.name, []), true); }
+async function addFolder() {
+  if (!window.showDirectoryPicker) return $('#fd').click();
+  let h; try { h = await showDirectoryPicker({ id: 'music', startIn: 'music' }); } catch (e) { if (e.name !== 'AbortError') $('#fd').click(); return; }
+  await openRoot(h); if (!Lib.roots.some((r) => r.name === h.name)) { Lib.roots.push(h); DB.put('kv', 'roots', Lib.roots); }
+}
+async function dropped(dt) {
+  const out = [], hs = [...dt.items].filter((i) => i.kind === 'file').map((i) => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : Promise.resolve(null))), fs = [...dt.files];
+  for (let i = 0; i < hs.length; i++) { let h = null; try { h = await hs[i]; } catch (e) { /* plain file */ } if (h && h.kind === 'directory') await walk(h, h.name, out); else if (fs[i]) out.push({ file: fs[i], folder: 'Dropped files' }); } return out;
+}
+
+/* ---------- drawing ---------- */
+const UI = { b: {}, v: {} };
+const btn = (id, txt, cls = '') => `<button class="k ${cls}" data-c="${id}" title="${esc(nameOf(id))}">${txt}</button>`;
+const knob = (id, txt) => `<div class="knob" data-c="${id}" data-kn tabindex="0" role="slider" aria-label="${esc(nameOf(id))}" aria-valuemin="0" aria-valuemax="100"><i></i><span>${txt}</span></div>`;
+const fad = (id, cls = '') => `<div class="fader ${cls}" data-c="${id}" data-fa tabindex="0" role="slider" aria-label="${esc(nameOf(id))}" aria-valuemin="0" aria-valuemax="100"><u></u>${cls === 'pit' ? '<b class="want" hidden></b>' : ''}</div>`;
+function deckHTML(d) {
+  const p = d.k + '.', q = (s, t, c) => btn(p + s, t, c);
+  const strip = `<div class="col">${q('pfl', 'Phones')}${q('key', 'Key')}${q('sync', 'Sync')}${fad(p + 'pitch', 'pit')}</div>`;
+  const fx = `<div class="col">${knob(p + 'fxamt', 'FX amount')}${q('fxsel', 'Echo')}${knob(p + 'fxpar', 'Parameter')}${q('fxon', 'FX on')}${q('bend-', 'Bend \u2212')}${q('loopin', 'Loop in')}</div>`;
+  const fl = `<div class="col">${knob(p + 'filt', 'Filter')}${q('filton', 'Filter on')}${knob(p + 'fine', 'Fine pitch')}${q('tap', 'Tap')}${q('bend+', 'Bend +')}${q('loopout', 'Loop out')}</div>`;
+  const wh = `<div class="wheel"><div class="jog" data-c="${p}jog" aria-label="${nameOf(p + 'jog')}"><div class="rot"></div><div class="mid"></div></div><div class="pads">${[0, 1, 2, 3].map((n) => `<button class="k hot" data-hot="${n}" title="Hot cue ${n + 1}: click to set or jump, right-click to clear">Hot ${n + 1}</button>`).join('')}<button class="k" data-x="half" title="Halve the loop">\u00bd</button><button class="k" data-x="dbl" title="Double the loop">\u00d72</button><button class="k w" data-x="auto" title="Loop this many beats">Loop 4 beats</button><button class="k w" data-x="scr" title="Wheel scratches while the track plays">Scratch</button><button class="k w" data-x="grid">Beat grid</button></div></div>`;
+  return `<section class="deck" data-d="${d.i}" aria-label="Deck ${d.k.toUpperCase()}"><div class="info"><span class="id">${d.k.toUpperCase()}</span><div class="ti"><b></b><span></span></div><div class="num bpm"><b></b><span></span></div><div class="num time"><b></b><span></span></div></div>
+  <div class="over"><canvas></canvas><div class="lp" hidden></div><div class="done"></div><div class="mks"></div><div class="ph"></div><div class="msg"></div></div>
+  <div class="body">${d.i ? fx + fl + strip + wh : strip + fx + fl + wh}</div>
+  <div class="trans">${q('load', 'Load', 'ld')}${q('cue', 'Cue', 'big')}${q('setcue', 'Set cue', 'big')}${q('play', 'Play', 'big')}</div></section>`;
+}
+function build() {
+  const ch = (k) => `<div class="col">${knob(k + '.gain', 'Gain')}${knob(k + '.hi', 'Treble')}${knob(k + '.mid', 'Mid')}${knob(k + '.lo', 'Bass')}</div>`, vol = (k) => `<div class="ch">${fad(k + '.vol')}<div class="vu" data-vu="${k}"><i></i></div></div>`;
+  $('#decks').innerHTML = deckHTML(D[0]) + `<section class="mix" aria-label="Mixer"><div class="mixc">${ch('a')}${vol('a')}<div class="col">${knob('m.master', 'Master')}<div class="mvu"><div class="vu" data-vu="l"><i></i></div><div class="vu" data-vu="r"><i></i></div></div>${knob('m.phmix', 'Phones mix')}${knob('m.phvol', 'Phones vol')}</div>${vol('b')}${ch('b')}</div><div class="xf"><span>A</span>${fad('m.xf', 'h')}<span>B</span></div></section>` + deckHTML(D[1]);
+  D.forEach((d) => { const e = d.el = $(`.deck[data-d="${d.i}"]`); d.ui = { ti: $('.ti b', e), ar: $('.ti span', e), bpm: $('.bpm b', e), pit: $('.bpm span', e), time: $('.time b', e), rem: $('.time span', e), tbox: $('.time', e), over: $('.over', e), oc: $('.over canvas', e), ph: $('.ph', e), done: $('.done', e), mks: $('.mks', e), lp: $('.lp', e), msg: $('.msg', e), rot: $('.rot', e), mid: $('.mid', e), want: $('.want', e), auto: $('[data-x=auto]', e) }; UI.b[d.k + '.auto'] = d.ui.auto; UI.b[d.k + '.scratch'] = $('[data-x=scr]', e); });
+  $$('[data-c]').forEach((e) => { const id = e.dataset.c; if (e.matches('.k')) UI.b[id] = e; else UI.v[id] = e; });
+  UI.vu = Object.fromEntries($$('[data-vu]').map((e) => [e.dataset.vu, e]));
+  D.forEach((d) => { Object.keys(d.v).forEach((k) => paintV(d.k + '.' + k, d.v[k], d)); paintPitch(d); paintInfo(d); paintFx(d); paintLoop(d); }); ['master', 'phmix', 'phvol', 'xf'].forEach((k) => paintV('m.' + k, M[k]));
+}
+function paintV(id, v) { const e = UI.v[id]; if (!e) return; e.style.setProperty('--v', v); e.setAttribute('aria-valuenow', Math.round(v * 100)); }
+function paintPitch(d) { const u = d.ui; if (!u) return; paintV(d.k + '.pitch', pitchX(d)); paintV(d.k + '.fine', cl(0.5 + (d.ratio * 1000 % 1), 0, 1)); const pc = (d.ratio - 1) * 100; u.pit.textContent = (pc > 0.004 ? '+' : pc < -0.004 ? '\u2212' : '') + Math.abs(pc).toFixed(2) + ' %'; u.bpm.textContent = d.bpm ? eff(d).toFixed(1) : '\u2013'; const w = d.wait && d.lastF !== null && link.up; u.want.hidden = !w; if (w) u.want.style.top = cl(0.5 + (d.lastF - 1) / cfg.range / 2, 0, 1) * 100 + '%'; }
+function paintInfo(d) { const t = d.track, u = d.ui; u.ti.textContent = t ? t.title : 'No track'; u.ar.textContent = t ? t.artist || t.folder : 'Pick one below, then press Load'; u.msg.textContent = d.busy || (t && !d.wave ? 'Finding the beat\u2026' : ''); u.msg.hidden = !u.msg.textContent; if (!d.wave) { const c = u.oc; c.width = c.width; } u.tbox.classList.remove('end'); paintPitch(d); }
+function paintFx(d) { const e = UI.b[d.k + '.fxsel']; e.textContent = FXN[d.fx]; }
+function paintLoop(d) { const n = d.ll; d.ui.auto.textContent = 'Loop ' + (n === 0.25 ? '\u00bc' : n === 0.5 ? '\u00bd' : Math.round(n * 100) / 100) + (n > 1 ? ' beats' : ' beat'); }
+function marks(d) { const u = d.ui; if (!d.len) { u.mks.innerHTML = ''; u.lp.hidden = true; } else { const x = (p) => p / d.len * 100 + '%'; u.mks.innerHTML = (d.cue ? `<span class="mk" style="left:${x(d.cue)};border-top-color:#f2545b"></span>` : '') + d.hot.map((h) => (h === null ? '' : `<span class="mk" style="left:${x(h)}"></span>`)).join(''); u.lp.hidden = !(d.loop.on && d.loop.b); if (!u.lp.hidden) { u.lp.style.left = x(d.loop.a); u.lp.style.width = x(d.loop.b - d.loop.a); } } $$('.hot', d.el).forEach((e, i) => e.classList.toggle('on', d.hot[i] !== null)); }
+function paintLink() { const l = $('#link'); l.classList.toggle('up', link.up); $('#linkt').textContent = link.mode === 'bridge' ? (AU.mode === 'deck' ? 'Deck connected, sound in the deck' : 'Deck connected, sound in the computer') : link.up ? 'Deck connected' : bridge.here ? 'Deck not found' : 'Connect deck'; const w = $('#warn'), gone = AU.mode === 'deck' && !(bridge.dev && bridge.dev.sound); w.hidden = !gone; if (gone) $('#warnt').textContent = !bridge.dev ? 'OmniDeck.exe stopped. Start it again: the music goes on by itself.' : bridge.ready ? 'Waiting for the deck\u2019s sound\u2026' : 'The deck is unplugged. The music waits and goes on when the cable is back.'; if (!link.up) $('#sig').textContent = ''; }
+function paintTeach() { document.body.classList.toggle('learn', teach.on); $('#teach').hidden = !teach.on; $$('.tgt').forEach((e) => e.classList.remove('tgt')); if (teach.id) { const e = UI.b[teach.id] || UI.v[teach.id]; if (e) e.classList.add('tgt'); } $('#teacht').textContent = teach.id ? 'Now press or move the control on your deck for: ' + nameOf(teach.id) : 'Click a control on the screen, then press or move the one on your deck that should do it. Shift-click an EQ knob to teach its push.'; }
+function paintLib() {
+  $('#fold').innerHTML = Lib.dirs.map((f, i) => `<button data-f="${i}" class="${f === Lib.cur ? 'cur' : ''}">${esc(f)}</button>`).join('') + (Lib.pend || []).map((h, i) => `<button data-r="${i}">Reopen \u201c${esc(h.name)}\u201d</button>`).join('');
+  $$('#hd button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === Lib.sort)); if (!Lib.scan) $('#cnt').textContent = Lib.view.length + (Lib.view.length === 1 ? ' track' : ' tracks'); paintRows();
+}
+function paintRows() {
+  const r = $('#rows'), n = Lib.view.length, inn = $('.in', r); inn.style.height = n * 27 + 'px'; if (!n) { inn.innerHTML = '<div class="empty"><p>Nothing matches your search.</p></div>'; return; }
+  const a = Math.max(0, Math.floor(r.scrollTop / 27) - 4), b = Math.min(n, a + Math.ceil(r.clientHeight / 27) + 9); let h = '';
+  for (let i = a; i < b; i++) { const t = Lib.view[i]; h += `<div class="r${i === Lib.sel ? ' sel' : ''}${t.played ? ' pl' : ''}" draggable="true" role="option" aria-selected="${i === Lib.sel}" data-i="${i}" style="top:${i * 27}px"><span>${esc(t.title)}</span><span>${esc(t.artist)}</span><span>${t.bpm ? t.bpm.toFixed(1) : ''}</span><span>${t.dur ? fmt(t.dur) : ''}</span></div>`; }
+  inn.innerHTML = h;
+}
+
+/* scrolling waveforms, drawn from ready-made tiles so slow computers keep up */
+const PAL = [['#1f63b8', '#4fa8f7', '#d8eeff'], ['#b8650f', '#ffad42', '#fff0d2']], TB = 512;
+const wc = $('#wave'), wx = wc.getContext('2d', { alpha: false });
+function tile(d, n, H) {
+  const id = n + ':' + H; if (d.tiles[id]) return d.tiles[id]; const c = document.createElement('canvas'); c.width = TB; c.height = H; const x = c.getContext('2d'), g = cl(d.trim, 0.8, 1.6) * 1.05, mid = H / 2;
+  PAL[d.i].forEach((col, b) => { x.fillStyle = col; const k = [1, 0.86, 0.62][b]; x.beginPath(); for (let i = 0; i < TB; i++) { const o = (n * TB + i) * 3 + b; if (o >= d.wave.length) break; const h = Math.min(1, d.wave[o] / 255 * g * k) * (mid - 3); if (h > 0.4) x.rect(i, mid - h, 1, h * 2); } x.fill(); });
+  const keys = Object.keys(d.tiles); if (keys.length > 14) delete d.tiles[keys[0]]; return (d.tiles[id] = c);
+}
+function drawWaves() {
+  const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(wc.clientWidth * dpr), H = Math.round(wc.clientHeight * dpr); if (wc.width !== W || wc.height !== H) { wc.width = W; wc.height = H; D.forEach((d) => (d.tiles = {})); }
+  wx.fillStyle = '#17202b'; wx.fillRect(0, 0, W, H); const h = Math.floor(H / 2) - 1, cx = Math.round(W / 2);
+  D.forEach((d, i) => {
+    const y = i * (h + 2), px = dpr / (256 * cfg.zoom * d.ratio); /* screen pixels per sound frame */
+    if (!d.wave) { if (d.track === null) { wx.fillStyle = '#8b9baa'; wx.font = `${15 * dpr}px Bahnschrift,"Segoe UI",sans-serif`; wx.textAlign = 'center'; wx.fillText('Deck ' + d.k.toUpperCase() + ' is empty', cx, y + h / 2 + 5 * dpr); } return; }
+    const X = (p) => cx + (p - d.show) * px, l = d.loop, tw = TB * 256 * px, t0 = Math.max(0, Math.floor((d.show - cx / px) / (TB * 256))), t1 = Math.min(Math.ceil(d.nb / TB), Math.ceil((d.show + cx / px) / (TB * 256)));
+    if (l.a !== null && l.b !== null) { wx.fillStyle = l.on ? '#2fbf7144' : '#ffffff14'; wx.fillRect(X(l.a), y, (l.b - l.a) * px, h); }
+    for (let n = t0; n < t1; n++) wx.drawImage(tile(d, n, h), X(n * TB * 256), y, tw + 0.5, h);
+    const q = per(d); if (q && q * px > 7) { const s = Math.ceil((d.show - cx / px - d.grid) / q), e = Math.floor((d.show + cx / px - d.grid) / q); for (let b = Math.max(0, s); b <= e; b++) { const bar = b % 4 === 0; wx.fillStyle = bar ? '#ffffffb8' : '#ffffff55'; const x = Math.round(X(d.grid + b * q)), z = bar ? h : 9 * dpr; if (bar) wx.fillRect(x, y, dpr, h); else { wx.fillRect(x, y, dpr, z); wx.fillRect(x, y + h - z, dpr, z); } } }
+    const flag = (p, c, t) => { const x = X(p); if (x < -30 || x > W + 30) return; wx.fillStyle = c; wx.fillRect(x - dpr, y, 2 * dpr, h); wx.fillRect(x, y, 15 * dpr, 15 * dpr); wx.fillStyle = '#10161d'; wx.font = `600 ${12 * dpr}px Bahnschrift,"Segoe UI",sans-serif`; wx.textAlign = 'center'; wx.fillText(t, x + 7.5 * dpr, y + 12 * dpr); };
+    if (d.cue) flag(d.cue, '#f2545b', 'C'); d.hot.forEach((p, n) => p !== null && flag(p, '#ffffff', n + 1)); if (l.a !== null && l.b === null) flag(l.a, '#2fbf71', 'L');
+  });
+  wx.fillStyle = '#0d1319'; wx.fillRect(0, h, W, 2); wx.fillStyle = '#fff'; D.forEach((d, i) => { if (d.track) wx.fillRect(cx - dpr, i * (h + 2), 2 * dpr, h); });
+}
+function drawOver(d) {
+  const c = d.ui.oc, dpr = Math.min(2, devicePixelRatio || 1), W = c.width = Math.round(c.clientWidth * dpr), H = c.height = Math.round(c.clientHeight * dpr), x = c.getContext('2d'); if (!d.wave || !W) return;
+  PAL[d.i].forEach((col, b) => { x.fillStyle = col; const k = [1, 0.86, 0.62][b]; for (let i = 0; i < W; i++) { const a = Math.floor(i / W * d.nb), e = Math.max(a + 1, Math.floor((i + 1) / W * d.nb)); let m = 0; for (let j = a; j < e; j += 1 + ((e - a) >> 5)) m = Math.max(m, d.wave[j * 3 + b]); const h = Math.min(1, m / 255 * cl(d.trim, 0.8, 1.6) * k) * (H - 2); x.fillRect(i, H - h, 1, h); } });
+}
+let last = performance.now(), slowT = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  D.forEach((d) => { /* glide between the engine's position reports */
+    if (d.len) { d.show += d.rate * dt * d.sr; const real = d.pos + d.rate * cl((now - (d.at || now)) / 1000, 0, 0.05) * d.sr, e = real - d.show; d.show = Math.abs(e) > 4000 ? real : d.show + e * 0.18; } else d.show = 0;
+    if (d.ovr) { d.ovr = false; drawOver(d); }
+    const f = d.len ? cl(d.show / d.len, 0, 1) * 100 : 0; d.ui.ph.style.left = f + '%'; d.ui.done.style.width = f + '%'; d.ui.rot.style.transform = `rotate(${(d.show / d.sr / 1.8 * 360) % 360}deg)`;
+    d.vu = Math.max(d.peak, d.vu * Math.exp(-dt * 6)); d.peak = 0; UI.vu[d.k].style.setProperty('--l', cl(1 + Math.log10(Math.max(d.vu, 0.001)) * 20 / 42, 0, 1));
+  });
+  drawM('l'); drawM('r'); function drawM(k) { const s = 'v' + k; M[s] = Math.max(M[k], (M[s] || 0) * Math.exp(-dt * 6)); M[k] = 0; UI.vu[k].style.setProperty('--l', cl(1 + Math.log10(Math.max(M[s], 0.001)) * 20 / 42, 0, 1)); }
+  drawWaves();
+  if (now - slowT > 60) {
+    slowT = now; if (now - lightT > 55) lights();
+    D.forEach((d) => { const u = d.ui, el = d.pos / d.sr, rem = (d.len - d.pos) / d.sr / d.ratio; const a = d.len ? '\u2212' + fmt(rem) : '\u2013', b = d.len ? fmt(el) + ' of ' + fmt(d.len / d.sr) : ''; if (u.a !== a) u.time.textContent = u.a = a; if (u.bb !== b) u.rem.textContent = u.bb = b; u.tbox.classList.toggle('end', d.playing && rem < 20); const m = d.scrub ? 'Scratch' : d.playing ? (d.scratch ? 'Scratch\nmode' : 'Nudge') : d.track ? 'Search' : ''; if (u.m !== m) u.mid.textContent = u.m = m; if (d.playing && el > 30 && d.track && !d.track.played) { d.track.played = true; paintRows(); } });
+    if (recording) $('#brec').textContent = 'Stop recording  ' + fmt(recording.n / 4 / SR);
+    if (AU.mode === 'deck' && !bridge.ready !== AU.hush) { AU.hush = !bridge.ready; paintLink(); }
+  }
+}
+
+/* ---------- mouse, touch, keyboard ---------- */
+function wire() {
+  document.addEventListener('pointerdown', (e) => { if (!teach.on) return; const c = e.target.closest('[data-c]'); if (c) { e.preventDefault(); e.stopImmediatePropagation(); teach.id = c.dataset.c; if (e.shiftKey && /\.(hi|mid|lo)$/.test(teach.id)) teach.id = teach.id.replace('.', '.kill'); paintTeach(); } }, true);
+  $$('.k[data-c]').forEach((b) => { const id = b.dataset.c, up = () => { if (b.classList.contains('dn')) { b.classList.remove('dn'); act(id, 'btn', 0); } }; b.addEventListener('pointerdown', (e) => { if (teach.on || e.button) return; b.setPointerCapture(e.pointerId); b.classList.add('dn'); audioStart().catch(() => {}); act(id, 'btn', 1); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('click', (e) => { if (e.detail === 0 && !teach.on) { act(id, 'btn', 1); act(id, 'btn', 0); } else b.blur(); }); });
+  const val = (id) => { const [c, k] = id.split('.'); return c === 'm' ? M[k] : k === 'pitch' ? pitchX(D[c === 'a' ? 0 : 1]) : D[c === 'a' ? 0 : 1].v[k]; }, home = (id) => (/\.(vol|master)$/.test(id) ? 0.8 : /phvol/.test(id) ? 0.7 : 0.5);
+  $$('[data-kn],[data-fa]').forEach((e) => {
+    const id = e.dataset.c, isF = e.matches('[data-fa]'), hz = e.matches('.h'), pit = e.matches('.pit'), fine = id.endsWith('.fine'); let y0, v0, mv;
+    const set = (v) => act(id, 'abs', cl(v, 0, 1));
+    e.addEventListener('pointerdown', (ev) => { if (teach.on || ev.button) return; e.setPointerCapture(ev.pointerId); mv = true; y0 = hz ? ev.clientX : ev.clientY; if (isF) { const r = e.getBoundingClientRect(); if (!ev.target.matches('u')) set(hz ? (ev.clientX - r.left) / r.width : pit ? (ev.clientY - r.top) / r.height : 1 - (ev.clientY - r.top) / r.height); } v0 = fine ? 0 : val(id); });
+    e.addEventListener('pointermove', (ev) => { if (!mv) return; const p = hz ? ev.clientX : ev.clientY; if (fine) { const n = Math.trunc((y0 - p) / 4); if (n) { act(id, 'rel', n); y0 = p; } return; } const r = e.getBoundingClientRect(); set(v0 + (isF ? (hz ? (p - y0) / (r.width - 17) : (pit ? p - y0 : y0 - p) / (r.height - 15)) : (y0 - p) / 150)); });
+    const up = () => { mv = false; }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+    e.addEventListener('dblclick', () => { if (!teach.on) { if (fine) setPitch(D[id[0] === 'a' ? 0 : 1], 1); else set(home(id)); } });
+    e.addEventListener('wheel', (ev) => { ev.preventDefault(); if (fine) act(id, 'rel', ev.deltaY < 0 ? 1 : -1); else set(val(id) + (ev.deltaY < 0 !== pit ? 0.02 : -0.02)); }, { passive: false });
+    e.addEventListener('contextmenu', (ev) => { if (/\.(hi|mid|lo)$/.test(id)) { ev.preventDefault(); act(id.replace('.', '.kill'), 'btn', 1); } });
+    e.addEventListener('keydown', (ev) => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!s) return; ev.preventDefault(); ev.stopPropagation(); if (fine) act(id, 'rel', s); else set(val(id) + (pit && !ev.key.match(/Left|Right/) ? -s : s) * 0.02); });
+  });
+  D.forEach((d) => {
+    const e = d.el, j = $('.jog', e); let a0 = null, acc = 0; const ang = (ev) => { const r = j.getBoundingClientRect(); return Math.atan2(ev.clientY - r.top - r.height / 2, ev.clientX - r.left - r.width / 2); };
+    j.addEventListener('pointerdown', (ev) => { if (teach.on) return; j.setPointerCapture(ev.pointerId); a0 = ang(ev); acc = 0; }); j.addEventListener('pointermove', (ev) => { if (a0 === null) return; let da = ang(ev) - a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; a0 += da; acc += da / (2 * Math.PI) * 128; const n = Math.trunc(acc * 4) / 4; if (n) { acc -= n; act(d.k + '.jog', 'rel', n / cfg.jog); } }); const up = () => { a0 = null; }; j.addEventListener('pointerup', up); j.addEventListener('pointercancel', up);
+    d.ui.over.addEventListener('pointerdown', (ev) => { if (!d.len) return; const r = d.ui.over.getBoundingClientRect(), go = (x) => jumpTo(d, (x.clientX - r.left) / r.width * d.len); go(ev); d.ui.over.setPointerCapture(ev.pointerId); d.ui.over.onpointermove = go; d.ui.over.onpointerup = () => { d.ui.over.onpointermove = null; }; });
+    $$('.hot', e).forEach((b) => { b.onclick = (ev) => { hot(d, +b.dataset.hot, ev.shiftKey); if (ev.detail) b.blur(); }; b.oncontextmenu = (ev) => { ev.preventDefault(); hot(d, +b.dataset.hot, true); }; });
+    $$('[data-x]', e).forEach((b) => { b.onclick = (ev) => { if (ev.detail) b.blur(); const x = b.dataset.x; if (x === 'grid') return gridDialog(d); if (!d.track && x !== 'scr') return; if (x === 'half') loopLen(d, 0.5); if (x === 'dbl') loopLen(d, 2); if (x === 'auto') autoLoop(d); if (x === 'scr') act(d.k + '.scratch', 'btn', 1); }; });
+    e.addEventListener('dragover', (ev) => { ev.preventDefault(); e.classList.add('drop'); }); e.addEventListener('dragleave', (ev) => { if (!e.contains(ev.relatedTarget)) e.classList.remove('drop'); });
+    e.addEventListener('drop', async (ev) => { ev.preventDefault(); ev.stopPropagation(); e.classList.remove('drop'); const i = ev.dataTransfer.getData('text/omni'); if (i) return loadTrack(d, Lib.view[+i]); const l = await dropped(ev.dataTransfer); await Lib.add(l); const f = l.find((x) => AUDIO.test(x.name || x.file.name)); if (f) loadTrack(d, Lib.all.find((t) => t.name === (f.name || f.file.name) && t.folder === f.folder)); });
+  });
+  document.addEventListener('dragover', (e) => e.preventDefault()); document.addEventListener('drop', async (e) => { e.preventDefault(); if (e.dataTransfer.files.length) Lib.add(await dropped(e.dataTransfer), true); });
+  let wd = null; wc.addEventListener('pointerdown', (e) => { const d = D[e.offsetY < wc.clientHeight / 2 ? 0 : 1]; if (!d.len) return; wc.setPointerCapture(e.pointerId); wd = { d, x: e.clientX }; }); wc.addEventListener('pointermove', (e) => { if (!wd) return; const dx = wd.x - e.clientX; wd.x = e.clientX; const f = dx * 256 * cfg.zoom * wd.d.ratio / wd.d.sr; if (wd.d.playing && !wd.d.scratch) jumpTo(wd.d, wd.d.pos + f * wd.d.sr); else tell({ t: 'jog', d: wd.d.i, n: f / 1.8 * 128 }); }); const wu = () => { wd = null; }; wc.addEventListener('pointerup', wu); wc.addEventListener('pointercancel', wu);
+  const zm = (f) => { cfg.zoom = cl(cfg.zoom * f, 0.25, 6); saveCfg(); }; $('#zi').onclick = () => zm(1 / 1.4); $('#zo').onclick = () => zm(1.4); wc.addEventListener('wheel', (e) => { e.preventDefault(); zm(e.deltaY > 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+  const R = $('#rows'); R.addEventListener('scroll', paintRows, { passive: true }); new ResizeObserver(() => { paintRows(); D.forEach((d) => (d.ovr = true)); }).observe(R);
+  R.addEventListener('pointerdown', (e) => { const r = e.target.closest('.r'); if (!r) return; Lib.focus(false); if (Lib.sel !== +r.dataset.i) { Lib.sel = +r.dataset.i; $$('.r', R).forEach((x) => { x.classList.toggle('sel', x === r); }); } }); R.addEventListener('dblclick', (e) => { if (e.target.closest('.r')) actMaster('push', 'btn', 1); }); R.addEventListener('dragstart', (e) => { const r = e.target.closest('.r'); if (r) e.dataTransfer.setData('text/omni', r.dataset.i); });
+  $('#fold').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r) { const h = Lib.pend[+b.dataset.r]; try { await openRoot(h, true); Lib.pend.splice(+b.dataset.r, 1); Lib.refresh(); } catch (er) { toast('That folder is no longer there.'); } return; } Lib.cur = Lib.dirs[+b.dataset.f]; Lib.sel = 0; $('#rows').scrollTop = 0; Lib.refresh(); };
+  $('#hd').onclick = (e) => { const s = e.target.dataset.s; if (!s) return; if (Lib.sort === s) Lib.asc = !Lib.asc; else { Lib.sort = s; Lib.asc = true; } Lib.refresh(); };
+  $('#q').oninput = () => { Lib.sel = 0; Lib.refresh(); }; $('#badd').onclick = addFolder; $('#baddf').onclick = () => $('#ff').click(); $('#bbpm').onclick = findAll;
+  $('#ff').onchange = (e) => { Lib.add([...e.target.files].map((file) => ({ file, folder: 'Added files' })), true); e.target.value = ''; }; $('#fd').onchange = (e) => { Lib.add([...e.target.files].map((file) => ({ file, folder: (file.webkitRelativePath || '').split('/').slice(0, -1).join(' / ') || 'Added files' })), true); e.target.value = ''; };
+  $('#link').onclick = connectDialog; $('#bsound').onclick = soundDialog; $('#bset').onclick = setDialog; $('#bhelp').onclick = helpDialog; $('#brec').onclick = record; $('#btheme').onclick = () => { cfg.night = !cfg.night; theme(); saveCfg(); }; $('#warnb').onclick = () => { audioStart('web').catch((e) => toast('Sound could not start: ' + e.message)); }; $('#teachx').onclick = () => { teach.on = false; teach.id = null; paintTeach(); }; $('#teachr').onclick = () => { map = { ...HW_DEFAULT }; LS.set('map', map); lit = {}; toast('Factory layout is back.'); };
+  $('#dlg').addEventListener('click', (e) => { if (e.target === $('#dlg')) $('#dlg').close(); }); $('#dlg').addEventListener('close', () => { dlgKind = ''; if (chk.on) chk.stop(); });
+  /* keys by position, so they are the same on German and English keyboards */
+  const K = { KeyQ: 'a.cue', KeyW: 'a.play', KeyE: 'a.sync', KeyA: 'a.setcue', KeyS: 'a.bend-', KeyD: 'a.bend+', KeyU: 'b.cue', KeyI: 'b.play', KeyO: 'b.sync', KeyJ: 'b.setcue', KeyK: 'b.bend-', KeyL: 'b.bend+' }, heldK = {};
+  addEventListener('keydown', (e) => {
+    if (e.target.matches('input,select') || $('#dlg').open || e.ctrlKey || e.metaKey || e.altKey) return; const id = K[e.code];
+    if (id) { e.preventDefault(); if (!heldK[id]) { heldK[id] = 1; act(id, 'btn', 1); } return; } const h = e.code.match(/^Digit([1-8])$/); if (h) { const n = +h[1] - 1; return hot(D[n > 3 ? 1 : 0], n % 4, e.shiftKey); }
+    if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); Lib.move(e.code === 'ArrowDown' ? 1 : -1); } else if (e.shiftKey && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) Lib.load(D[e.code === 'ArrowLeft' ? 0 : 1]); else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') actMaster('xf', 'abs', M.xf + (e.code === 'ArrowLeft' ? -0.05 : 0.05));
+  });
+  const rel = (id) => { if (heldK[id]) { delete heldK[id]; act(id, 'btn', 0); } }; addEventListener('keyup', (e) => K[e.code] && rel(K[e.code])); addEventListener('blur', () => Object.keys(heldK).forEach(rel));
+  addEventListener('beforeunload', (e) => { if (D.some((d) => d.playing) || recording) e.preventDefault(); });
+  if (navigator.usb) { navigator.usb.addEventListener('connect', () => { if (!link.up) link.usb(false).catch(() => {}); }); navigator.usb.addEventListener('disconnect', (e) => { if (link.u && e.device === link.u.dev) link.u.lost(new Error('deck unplugged')); }); }
+}
+const theme = () => document.documentElement.classList.toggle('night', cfg.night);
+
+/* ---------- recording: a plain WAV file that plays everywhere ---------- */
+let recording = null;
+async function record() {
+  if (recording) { tell({ t: 'rec', on: false }); return; } try { await audioStart(); } catch (e) { return toast('Sound could not start: ' + e.message); }
+  recording = { parts: [], raw: [], n: 0, rn: 0 }; tell({ t: 'rec', on: true }); $('#brec').classList.add('rec');
+}
+function recData(m) {
+  const q = recording; if (!q) return; if (m.b.length) { q.raw.push(m.b); q.n += m.b.byteLength; q.rn += m.b.byteLength; } if (q.rn > 4e6 || m.last) { q.parts.push(new Blob(q.raw)); q.raw = []; q.rn = 0; } /* blobs let the browser park long recordings on disk */
+  if (!m.last && q.n < 3.9e9) return; if (!m.last) tell({ t: 'rec', on: false }); recording = null; $('#brec').textContent = 'Record'; $('#brec').classList.remove('rec');
+  const h = new DataView(new ArrayBuffer(44)), t = (o, x) => [...x].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); h.setUint32(4, 36 + q.n, true); t(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true); h.setUint32(24, SR, true); h.setUint32(28, SR * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true); t(36, 'data'); h.setUint32(40, q.n, true);
+  const a = document.createElement('a'), n = new Date(), z = (x) => String(x).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([h, ...q.parts], { type: 'audio/wav' })); a.download = `Mix ${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())} ${z(n.getHours())}.${z(n.getMinutes())}.wav`; a.click(); toast('Your mix is in the Downloads folder.'); setTimeout(() => URL.revokeObjectURL(a.href), 6e5);
+}
+
+/* ---------- the companion program: finds the deck on the cable by itself ---------- */
+let bridgeSeen = false, lostT = 0;
+const bridge = new Bridge({
+  open() { bridgeSeen = true; bridge.say('buffer ' + cfg.buffer); },
+  midi(m) { link.on.message(m); },
+  dev(d, was) {
+    const up = !!d && d.state === 'ready', wasUp = !!was && was.state === 'ready', name = { usb: 'Omni Control, directly over USB', numark: 'Omni Control, through the Numark driver', controls: 'Omni Control, buttons and lights' };
+    link.bridge(up, up ? name[d.mode] : ''); if (up) lostT = 0; else if (wasUp) lostT = performance.now();
+    if (up && d.stat.target > cfg.buffer) { cfg.buffer = Math.min(4096, d.stat.target); saveCfg(); } /* it had to grow: start with that next time */
+    if (up) { /* the deck's own sound whenever it has one; the computer's when it is clear that it has none */
+      const want = wantDeck() ? 'deck' : d.mode === 'numark' && !d.sound && !d.snd ? AU.mode : 'web';
+      if (want && want !== AU.mode && !going) audioStart(want).then(() => { if (dlgKind === 'connect') connectDialog(); }).catch((e) => toast('Sound could not start: ' + e.message, 6000));
+    }
+    if (up && !wasUp && !$('#dlg').open && !cfg.checked) connectDialog();
+    if (!up && (!was || wasUp || d === null || d.state !== was.state) && !$('#dlg').open && !D.some((x) => x.playing)) connectDialog();
+    const k = d ? [d.state, d.mode, d.sound, d.snd, d.err, d.dead, d.near, d.setup.run, d.setup.res, d.others.join()].join('|') : 'gone'; if (k !== bridge.k) { bridge.k = k; if ($('#dlg').open && dlgKind === 'connect') connectDialog(); } else if ($('#dlg').open && dlgKind === 'connect' && $('#c-log')) $('#c-log').textContent = report();
+    paintLink();
+  },
+});
+
+/* ---------- control check ---------- */
+const STEPS = [
+  { k: 'jog', t: 'Turn the <b>left wheel</b> to the right, like a clock hand.' },
+  { k: 'xf', t: 'Slide the <b>crossfader</b> all the way to the <b>left</b>. If it is there already, move it away and back.' },
+  { k: 'pitch', t: 'Slide the <b>left pitch slider</b> all the way <b>down</b>, to plus. If it is there already, move it away and back.' },
+];
+const ALL = Object.values(HW_DEFAULT);
+const chk = {
+  on: false, step: 0, seen: new Set(), acc: 0, msg: '',
+  start() { if (!link.up) return toast('Connect the deck first.'); this.on = true; this.step = 0; this.seen = new Set(); this.acc = 0; this.msg = ''; lit = {}; Object.values(LIGHTS).forEach((n) => link.send([0x90, n, 0])); this.show(); },
+  stop() { this.on = false; lit = {}; askKnobs(); if (dlgKind === 'check') $('#dlg').close(); },
+  got(id, n, ty, v) {
+    if (!id) { this.msg = 'That control is unknown (' + (ty === 'n' ? 'button ' : 'knob ') + n + '). Use \u201cTeach a control\u201d for it.'; return this.show(); }
+    if (ty === 'n') { const l = lamp(id); if (l) link.send([0x90, l, v ? 100 : 0]); if (/kill/.test(id) && !v) { /* light shows on press */ } }
+    const s = STEPS[this.step], [c, k] = id.split('.');
+    if (s) {
+      if (ty === 'n' && !v) return; if (k !== s.k) { const t = 'That was: ' + nameOf(id) + '.'; if (this.msg !== t) { this.msg = t; this.show(); } return; }
+      if (k === 'jog') { this.acc += v > 63 ? v - 128 : v; if (Math.abs(this.acc) < 12) return; if (c === 'b') cfg.jogswap = !cfg.jogswap; if (this.acc < 0) cfg.jogrev = !cfg.jogrev; } /* id already includes an earlier swap */
+      else { if (v > 6 && v < 121) return; if (k === 'xf') cfg.xfrev = v > 63; else { if (c === 'b') { this.msg = 'That was the right pitch slider. Please use the left one.'; return this.show(); } cfg.pitrev = v > 63; } }
+      saveCfg(); this.seen.add(id === 'b.jog' ? 'a.jog' : id); this.step++; this.msg = 'Good.'; this.acc = 0; if (this.step === STEPS.length) { cfg.checked = true; saveCfg(); } return this.show();
+    }
+    if (ty === 'n' && !v) return; const is = !this.seen.has(id); this.seen.add(id); this.last = id; if (is) this.show(); else { const e = $('#k-last'); if (e) e.textContent = nameOf(id); }
+  },
+  show() {
+    const s = STEPS[this.step], left = ALL.filter((i) => !this.seen.has(i)).length, row = (c) => ALL.filter((i) => i[0] === c).map((i) => `<span class="${this.seen.has(i) ? 'ok' : ''}">${NAMES[i.slice(2)]}</span>`).join('');
+    const c = dlg('check', s ? `<h2>Check your deck, ${this.step + 1} of ${STEPS.length}</h2><p class="big">${s.t}</p><p aria-live="polite">${this.msg || 'OmniDeck sees which control you move and which way it runs, and sets itself up to match.'}</p><div class="acts"><button class="t" id="k-skip">Skip this step</button><button class="t" id="k-stop">Stop the check</button></div>`
+      : `<h2>${left ? 'Now try every other control' : 'Every control works'}</h2><p>${left ? 'Press, turn and slide everything once, in any order. Each one turns green here, and buttons light up on the deck. ' + left + ' to go.' : 'All ' + ALL.length + ' controls answered.'}</p><p>Last one: <b id="k-last">${this.last ? nameOf(this.last) : '\u2013'}</b></p><h3>Deck A</h3><div class="tick">${row('a')}</div><h3>Middle</h3><div class="tick">${row('m')}</div><h3>Deck B</h3><div class="tick">${row('b')}</div><div class="acts"><button class="t strong" id="k-stop">Finish</button><button class="t" id="k-teach">A name is wrong: teach a control</button></div>`);
+    $('#k-stop', c).onclick = () => { chk.stop(); toast('Check finished.'); }; const k = $('#k-skip', c); if (k) k.onclick = () => { this.step++; this.msg = ''; this.acc = 0; if (this.step === STEPS.length) { cfg.checked = true; saveCfg(); } this.show(); }; const t = $('#k-teach', c); if (t) t.onclick = () => { chk.stop(); startTeach(); };
+  },
+};
+
+/* ---------- dialogs ---------- */
+let dlgKind = '';
+function dlg(kind, html) { const same = dlgKind === kind; dlgKind = kind; const y = $('#dlg').scrollTop, op = same ? $$('#dlgc details').map((d) => d.open) : []; $('#dlgc').innerHTML = html; const d = $('#dlg'); if (!d.open) d.showModal(); if (same) { $$('#dlgc details').forEach((x, i) => { if (op[i]) x.open = true; }); d.scrollTop = y; } else d.scrollTop = 0; $$('[data-close]', d).forEach((b) => (b.onclick = () => d.close())); return $('#dlgc'); }
+let cmsg = '';
+const zadig = `<ol><li>Remove the Numark driver in Windows <b>Apps</b> if it is installed, then plug in the deck.</li><li>Get the free tool Zadig from <b>zadig.akeo.ie</b> and open it.</li><li>In its menu choose <b>Options</b>, then <b>List All Devices</b>.</li><li>In the list pick the deck. Check that the USB ID reads <b>15E4 0074</b>, so you do not change another device by mistake.</li><li>On the right choose <b>WinUSB</b>, then press the big <b>Install Driver</b> or <b>Replace Driver</b> button.</li><li>If the deck is listed twice, as Interface 0 and Interface 1, do the same for the second one.</li><li>Unplug the deck, plug it in again, come back here and press <b>Connect without a driver</b>.</li></ol>`;
+function report() { const b = bridge.dev; return ['OmniDeck report', navigator.userAgent, 'Connection: ' + (link.mode || 'none') + ' ' + link.name + ', sound: ' + (AU.mode || 'not started'), b ? 'Cable: ' + b.state + (b.dead ? ', a device that cannot identify itself' : '') + (b.err ? ', ' + b.err : '') + (b.snd ? ', sound ' + b.snd : '') + ', memory integrity ' + (b.integrity ? 'on' : 'off') + '\nParts: ' + (b.parts.map((p) => `${p.mi < 0 ? 'whole' : 'half ' + p.mi} [${p.svc || 'no driver'}] problem ${p.problem} ${p.inf} ${p.name}`).join('; ') || 'none') + '\nOther USB devices: ' + (b.others.join(', ') || 'none') + '\n' + `Sound buffer ${b.stat.level} of ${b.stat.target}, gaps ${b.stat.under}, errors ${b.stat.errors}, button messages ${b.stat.midi}, speed reports ${b.stat.feedback}, missed ${b.stat.missed}, late ${b.stat.late}` : 'MIDI devices: ' + (link.ports().map((p) => p.name).join(', ') || 'none'), link.u ? `USB: firmware ${link.u.firmware}, ${link.u.frames} transfers, ${link.u.bytes} control bytes` : '', 'Messages received: ' + count, ...(b ? b.log : []), ...link.logs].filter(Boolean).join('\n'); }
+const REP = '<details><summary>Connection report</summary><pre id="c-log"></pre><button class="t" id="c-copy">Copy report</button></details>';
+function repWire(c) { const e = $('#c-log', c); if (!e) return; e.textContent = report(); $('#c-copy', c).onclick = () => navigator.clipboard.writeText(report()).then(() => toast('Report copied'), () => toast('Select the text and press Ctrl+C')); }
+
+/* What the cable shows right now, in words, with the one thing to do next */
+const SETUP = { 10: ['good', 'Setup worked. Buttons, lights and sound all go through the deck.'], 11: ['good', 'Setup worked for buttons and lights. Windows refused the driver that carries the sound, so sound comes out of your computer.'], 12: ['good', 'Undone. The deck is back to how Windows had it before.'], 20: ['bad', 'The deck was not on the cable during setup. Plug it in and press the button again.'], 21: ['bad', 'Windows did not let the setup write its files. A virus scanner may have stopped it.'], 22: ['bad', 'Windows did not let the setup sign the driver. A company or school computer can forbid this.'], 23: ['bad', 'Windows refused both drivers. Restart the computer, plug the deck into another USB port and try once more. If it still fails, copy the report below.'], 30: ['bad', 'Windows took too long. Restart the computer and try again.'], 31: ['bad', 'You answered No to Windows, so nothing was changed. Press the button again and choose Yes.'], 32: ['bad', 'Windows did not start the setup. Restart the computer and try again.'] };
+const SNDERR = { noasio: 'The Numark driver is there, but its sound part is not.', crashed: 'The Numark sound driver stopped the program last time, so it was left out.' };
+function finder(d) {
+  const x = { ok: false, h: '', t: '', b: [] }, tips = '<ol><li>Use the cable that came with the deck. Some cables only charge and carry no data.</li><li>Plug it straight into the computer, not into a hub. Try another port.</li><li>Close other DJ programs.</li><li>If the deck stays dark, connect its 6 volt power supply if you have the original one.</li></ol>';
+  const setup = { id: 'setup', t: 'Set up my deck', s: 1 }, ask = '<p>Windows will ask whether OmniDeck may make changes and will call the publisher unknown. Choose <b>Yes</b>. This changes only the Omni Control and can be undone here.</p>';
+  if (!d) { x.h = 'The OmniDeck program is not running'; x.t = '<p class="bad">Start OmniDeck.exe again. This window connects by itself.</p>'; return x; }
+  if (d.setup.run) { x.h = 'Setting up your deck'; x.t = '<p>Answer Windows with <b>Yes</b>, then wait. This can take a minute. Leave the cable in.</p>'; return x; }
+  switch (d.state) {
+    case 'none': x.h = d.dead ? 'Something is plugged in, but it cannot say what it is' : 'Looking for your deck'; x.t = `<p class="${d.dead ? 'bad' : 'wait'}">${d.dead ? 'That is almost always the cable, the port or too little power.' : d.near ? 'I see another Numark device: ' + esc(d.near) + '. The Omni Control is not on any cable yet.' : 'The Omni Control is not on any USB cable yet.'} This page notices it the moment it appears.</p>${tips}${d.others.length ? '<p>Your computer sees these USB devices: ' + d.others.map(esc).join(', ') + '.</p>' : ''}`; break;
+    case 'nodriver': case 'otherdriver': case 'half': case 'blocked': case 'numark-bad':
+      x.h = 'Your deck is on the cable'; x.t = `<p class="good">Found the Omni Control. ${{ nodriver: 'Windows does not know how to talk to it yet.', otherdriver: 'Another program\u2019s driver is holding it.', half: 'Only half of it is set up.', blocked: 'Windows refused the driver it has now.', 'numark-bad': 'The Numark driver is installed but does not work.' }[d.state]}</p><p>One click fixes that, once. You need neither the Numark software nor ASIO4ALL.</p>${ask}${d.integrity ? '<p>Your Windows runs \u201cMemory integrity\u201d, which often refuses drivers for older devices. Windows may show a message that a driver cannot load. That is fine: OmniDeck then switches to Microsoft\u2019s own driver by itself: buttons and lights work, and sound comes out of your computer.</p>' : ''}`; x.b.push(setup); break;
+    case 'usable': case 'controls': case 'numark-ok': x.h = 'Your deck is on the cable'; x.t = '<p class="wait">Connecting\u2026</p>'; break;
+    case 'busy': x.h = 'The deck is there, but busy'; x.t = '<p class="bad">' + ({ midihang: 'Windows\u2019 MIDI service does not answer. Install all Windows updates and restart the computer. Or press the button: OmniDeck then works without the Numark driver.', midibusy: 'Another program is using the deck. Close Traktor, VirtualDJ, Mixxx and similar programs.', nomidi: 'The Numark driver is installed, but it does not offer the buttons. Press the button: OmniDeck then works without it.' }[d.err] || esc(d.err) + '. Close other DJ programs, then unplug the deck and plug it in again.') + '</p>'; if (/midihang|nomidi/.test(d.err)) { x.t += ask; x.b.push(setup); } break;
+    default: {
+      x.ok = true; x.h = 'Your deck is connected';
+      if (d.sound) x.t = `<p class="good">Everything goes through the deck${d.mode === 'numark' ? ', using the Numark driver but not ASIO4ALL' : ''}. Speakers: the sockets marked OUTPUT 1 on the back. Headphones: the front jack.</p>`;
+      else if (d.mode === 'numark') { x.t = `<p class="good">Buttons, wheels and lights work.</p><p class="bad">${d.snd ? (SNDERR[d.snd] || 'The Numark sound driver did not start.') + ' Sound comes out of your computer for now.' : 'Starting the deck\u2019s sound\u2026'}</p>`; if (d.snd) x.b.push({ id: 'retry', t: 'Try the deck\u2019s sound again' }, { id: 'setup', t: 'Work without the Numark driver' }); }
+      else x.t = `<p class="good">Buttons, wheels and lights work.</p><p>Sound comes out of your computer, because Windows does not allow the driver that carries sound to the deck.${d.integrity ? ' The reason is most likely \u201cMemory integrity\u201d, a protection in Windows Security.' : ''} Plug speakers and headphones into the computer and pick them under Sound outputs.</p>`;
+      if (AU.mode) x.b.push({ id: 'sound', t: 'Test the sound' });
+    }
+  }
+  return x;
+}
+function connectDialog() {
+  if (bridge.here) {
+    const d = bridge.dev, x = finder(d), m = d && !d.setup.run && SETUP[d.setup.res], own = d && d.parts.some((p) => /libusbk|winusb/i.test(p.svc)), go = [...x.b]; if (x.ok) go.unshift({ id: 'check', t: 'Check my deck', s: !cfg.checked });
+    const c = dlg('connect', `<h2>${x.h}</h2>${m ? `<p class="${m[0]}">${m[1]}</p>` : ''}${x.t}<div class="acts">${go.map((b) => `<button class="t ${b.s ? 'strong' : ''}" id="f-${b.id}">${b.t}</button>`).join('')}<button class="t" data-close>${x.ok ? 'Close' : 'Use OmniDeck without the deck'}</button></div>${x.ok ? '<div class="acts"><button class="t" id="c-teach">Teach a control</button><button class="t" id="c-lamp">Test the lights</button></div>' : ''}
+      ${d ? `<details><summary>Other ways and undo</summary>${own ? '<p>Give the deck back to other DJ programs. A Numark driver that was installed before returns by itself.</p><div class="acts"><button class="t" id="f-undo">Undo the setup</button></div>' : ''}<p>OmniDeck also works with Numark\u2019s own driver, version 2.9.64, if it is installed. The last copy of Numark\u2019s download page is in the Internet Archive. Avoid other driver sites.</p><div class="acts"><button class="t" id="f-numark">Open Numark\u2019s archived page</button></div></details>` : ''}${REP}`);
+    repWire(c); const say = (id, f) => { const e = $('#f-' + id, c); if (e) e.onclick = f; }; ['setup', 'undo', 'numark', 'retry'].forEach((k) => say(k, () => { if ((k === 'setup' || k === 'undo') && D.some((z) => z.playing)) return toast('Stop the music first.'); bridge.say(k); })); say('check', () => chk.start()); say('sound', soundDialog);
+    if (x.ok) { $('#c-teach', c).onclick = startTeach; $('#c-lamp', c).onclick = sweep; } return;
+  }
+  const framed = self !== top;
+  const c = dlg('connect', link.up ? `<h2>Your deck is connected</h2><p class="good">${link.mode === 'usb' ? 'OmniDeck talks to it directly over USB. In this mode the sound comes out of your computer, not out of the deck.' : 'Connected as \u201c' + esc(link.name) + '\u201d.'}</p><p>Press any button on the deck. Its name appears at the top of the window.</p><div class="acts"><button class="t strong" id="c-check">Check my deck</button><button class="t" data-close>Close</button><button class="t" id="c-teach">Teach a control</button><button class="t" id="c-lamp">Test the lights</button></div>${REP}`
+    : `<h2>Connect your deck</h2>${cmsg ? `<p class="bad">${cmsg}</p>` : ''}${framed ? '<p class="bad">This is only a preview, and a preview may not talk to USB devices.</p>' : ''}<p class="good">On Windows, use <b>OmniDeck.exe</b> instead of this page. It finds the deck on the cable by itself and can send sound straight to it.</p><p>With this page alone, plug the Omni Control straight into the computer and try these in order.</p>
+    <h3>If the Numark driver is installed</h3><div class="acts"><button class="t strong" id="c-midi">Connect with the driver</button></div>
+    <h3>If it does not work on your computer</h3><p>Buttons, wheels and lights only. Sound comes out of your computer.</p><div class="acts"><button class="t strong" id="c-usb">Connect without a driver</button></div>
+    <details ${/Zadig/.test(cmsg) ? 'open' : ''}><summary>Windows needs one preparation for this, once</summary>${zadig}<p>To undo it: Device Manager, right-click the deck, Uninstall device, and tick the box that removes the driver.</p></details>${REP}<div class="acts"><button class="t" data-close>Close</button></div>`);
+  repWire(c); if (link.up) { $('#c-check', c).onclick = () => chk.start(); $('#c-teach', c).onclick = startTeach; $('#c-lamp', c).onclick = sweep; return; }
+  $('#c-midi', c).onclick = async () => { cmsg = ''; try { if (!(await link.midi())) { const n = link.ports().map((p) => esc(p.name)); cmsg = n.length ? 'No Omni Control found. Your computer lists only: ' + n.join(', ') + '. The Numark driver is probably missing, so use the second way.' : 'Your computer does not list the deck. The Numark driver is missing or not working, so use the second way.'; } } catch (e) { cmsg = e.code === 'nomidi' ? 'This browser cannot talk to DJ decks. Open this file in Chrome or Edge.' : 'The browser was not allowed to use MIDI devices. Click the icon left of the address, allow MIDI, then try again.'; link.log('MIDI: ' + e.name + ': ' + e.message); } connectDialog(); };
+  $('#c-usb', c).onclick = async () => { cmsg = ''; try { await link.usb(true); } catch (e) { cmsg = e.code === 'nousb' ? 'This browser cannot reach USB devices. Open this file in Chrome or Edge.' : e.name === 'NotFoundError' ? 'No deck was chosen. If the list was empty, the deck is not plugged in or has no power.' : 'Windows would not hand over the deck (' + esc(e.message) + '). Do the Zadig preparation below, then try again.'; } connectDialog(); };
+}
+function startTeach() { $('#dlg').close(); teach.on = true; teach.id = null; paintTeach(); }
+const beep = (bus) => { audioStart().then(() => tell({ t: 'tone', bus })).catch((e) => toast('Sound could not start: ' + e.message)); };
+const TEST = '<h3>Which output is which?</h3><p>Turn the volume down first, then listen where the three beeps come from.</p><div class="acts"><button class="t" id="s-t1">Beep in the speakers</button><button class="t" id="s-t2">Beep in the headphones</button></div>';
+const testWire = (c) => { $('#s-t1', c).onclick = () => beep('m'); $('#s-t2', c).onclick = () => beep('p'); };
+async function soundDialog() {
+  if (AU.mode === 'deck') {
+    const sizes = [[768, 'Quick, for fast computers'], [1536, 'Normal'], [2560, 'Safe'], [4096, 'Very safe, for slow computers']], now = (sizes.find(([v]) => v >= cfg.buffer) || sizes[3])[0];
+    const c = dlg('sound', `<h2>Sound outputs</h2><p class="good">The sound goes straight to your deck. There is nothing to choose.</p><p>Speakers go into OUTPUT 1 on the back. Headphones go into the front jack, which should carry the same as OUTPUT 2.</p>${TEST}<label class="c"><input type="checkbox" id="s-sw" ${cfg.swap ? 'checked' : ''}><span>They are the wrong way round: swap speakers and headphones</span></label><label class="f">Sound buffer<select id="s-b">${sizes.map(([v, t]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${t}</option>`).join('')}</select></label><p>OmniDeck raises the buffer by itself if the sound ever breaks up.</p><div class="acts"><button class="t strong" data-close>Done</button><button class="t" id="s-pc">Use the computer\u2019s sound instead</button></div>`);
+    testWire(c); $('#s-sw', c).onchange = (e) => { cfg.swap = e.target.checked; saveCfg(); AU.w.postMessage({ host: 'swap', v: cfg.swap }); }; $('#s-b', c).onchange = (e) => { cfg.buffer = +e.target.value; saveCfg(); bridge.say('buffer ' + cfg.buffer); }; $('#s-pc', c).onclick = async () => { cfg.direct = false; saveCfg(); await audioStart('web').catch((e) => toast(e.message)); soundDialog(); }; return;
+  }
+  let outs = []; try { await audioStart(); outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'communications'); } catch (e) { /* shown below */ }
+  const named = outs.some((o) => o.label), four = AU.ctx && AU.ctx.destination.maxChannelCount >= 4, lab = (o, i) => esc(o.label || 'Output ' + (i + 1)), opt = (v, t, s) => `<option value="${esc(v)}" ${v === s ? 'selected' : ''}>${t}</option>`;
+  const c = dlg('sound', `<h2>Sound outputs</h2>${!named ? '<p>The browser hides the names of your outputs until you allow the microphone once. OmniDeck never records it.</p><div class="acts"><button class="t strong" id="s-names">Show output names</button></div>' : ''}
+  <label class="f">Speakers (master)<select id="s-m">${opt('', 'Windows default', cfg.master)}${outs.filter((o) => o.deviceId && o.deviceId !== 'default').map((o, i) => opt(o.deviceId, lab(o, i), cfg.master)).join('')}</select></label>
+  <label class="f">Headphones (cue)<select id="s-p">${opt('off', 'Off', cfg.phones)}${four ? opt('34', 'Channels 3 and 4 of the speaker device', cfg.phones) : ''}${opt('split', 'Split cable: left headphones, right speakers', cfg.phones)}${outs.filter((o) => o.deviceId && o.deviceId !== 'default').map((o, i) => opt('dev:' + o.deviceId, lab(o, i), cfg.phones)).join('')}</select></label>
+  <p>Use two outputs of your computer, for example the jack for the speakers and a USB or Bluetooth headset for cueing. Bluetooth lags behind, so use it only for listening ahead.</p>
+  ${AU.ctx ? `<p>Delay from button to sound: about ${Math.round(((AU.ctx.baseLatency || 0) + (AU.ctx.outputLatency || 0)) * 1000)} ms.</p>` : '<p class="bad">Sound could not start in this browser. Use Chrome or Edge.</p>'}${TEST}<div class="acts"><button class="t strong" data-close>Done</button>${bridge.dev && bridge.dev.sound ? '<button class="t" id="s-dk">Send the sound to the deck</button>' : ''}</div>`);
+  testWire(c); const dk = $('#s-dk', c); if (dk) dk.onclick = async () => { cfg.direct = true; saveCfg(); await audioStart('deck'); soundDialog(); };
+  $('#s-m', c).onchange = async (e) => { cfg.master = e.target.value; await route(); saveCfg(); soundDialog(); }; $('#s-p', c).onchange = async (e) => { cfg.phones = e.target.value; await route(); saveCfg(); };
+  const b = $('#s-names', c); if (b) b.onclick = async () => { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach((t) => t.stop()); } catch (e) { toast('Not allowed, so the names stay hidden. You can still pick by trying.'); } soundDialog(); };
+}
+function setDialog() {
+  const ck = (k, t) => `<label class="c"><input type="checkbox" data-k="${k}" ${cfg[k] ? 'checked' : ''}><span>${t}</span></label>`;
+  const c = dlg('set', `<h2>Settings</h2><label class="f">Pitch slider range<select id="o-r">${[0.06, 0.08, 0.1, 0.16, 0.25, 0.5].map((r) => `<option value="${r}" ${r === cfg.range ? 'selected' : ''}>\u00b1 ${Math.round(r * 100)} %</option>`).join('')}</select></label>
+  <label class="f">Wheel sensitivity<input type="range" id="o-j" min="0.25" max="3" step="0.25" value="${cfg.jog}"></label>${ck('snap', 'Cue points and loops jump to the nearest beat')}${ck('level', 'Bring all tracks to the same loudness')}${ck('cut', 'Sharp crossfader for scratching')}
+  <h3>If something on the deck works backwards</h3>${ck('xfrev', 'Turn the crossfader around')}${ck('pitrev', 'Turn the pitch sliders around')}${ck('jogswap', 'Swap the left and right wheel')}${ck('jogrev', 'Turn the wheels around')}<div class="acts"><button class="t strong" data-close>Done</button><button class="t" id="o-t">Teach a control</button></div>`);
+  $('#o-r', c).onchange = (e) => { cfg.range = +e.target.value; saveCfg(); D.forEach((d) => { d.wait = true; paintPitch(d); }); }; $('#o-j', c).oninput = (e) => { cfg.jog = +e.target.value; saveCfg(); }; $('#o-t', c).onclick = startTeach;
+  $$('[data-k]', c).forEach((e) => (e.onchange = () => { cfg[e.dataset.k] = e.checked; saveCfg(); pushMaster(); D.forEach(pushAll); }));
+}
+function gridDialog(d) {
+  if (!d.track) return toast('Load a track first.'); const c = dlg('grid', `<h2>Beat grid, deck ${d.k.toUpperCase()}</h2><p>Tempo: <b id="g-b"></b>. The white lines in the waveform should sit on the kick drums. If they do not, fix it here. It is saved for this track.</p><div class="acts"><button class="t" data-g="h">Half tempo</button><button class="t" data-g="d">Double tempo</button><button class="t" data-g="s">First beat is here</button><button class="t" data-g="l">Lines 5 ms left</button><button class="t" data-g="r">Lines 5 ms right</button></div><div class="acts"><button class="t strong" data-close>Done</button></div>`);
+  const p = () => { $('#g-b', c).textContent = d.bpm ? d.bpm.toFixed(2) + ' BPM' : 'not found, tap it with TAP'; }; p();
+  $$('[data-g]', c).forEach((b) => (b.onclick = () => { const g = b.dataset.g; if (g === 'h') d.bpm /= 2; if (g === 'd') d.bpm *= 2; if (g === 's') { d.grid = d.pos; } if (g === 'l') d.grid -= 0.005 * d.sr; if (g === 'r') d.grid += 0.005 * d.sr; gridSet(d); paintPitch(d); p(); }));
+}
+function helpDialog() {
+  const R = [['CUE (top), here Phones', 'Listen to this deck in the headphones'], ['KEY', 'Change the tempo without changing the pitch'], ['SYNC', 'Match tempo and beat to the other deck'], ['Pitch slider, FINE PITCH', 'Tempo. After SYNC the slider takes over again once you move it past the red arrow'], ['FX AMT, SELECT, PAR, ON/OFF', 'Effect: how much, which one, its setting (time, speed or size), on or off'], ['FILTER AMT, ON/OFF', 'Left takes away the highs, right takes away the bass'], ['TAP', 'Tap along four times or more to set the tempo'], ['PITCH BEND', 'Push the track forward or hold it back while you press'], ['LOOP IN, LOOP OUT', 'Start and end of a loop. LOOP OUT again leaves it, once more returns to it'], ['EQ knobs', 'Turn for more or less, push to cut completely'], ['Wheel', 'Playing: nudge the track. Stopped: search and scratch'], ['CUE, SET CUE, play', 'SET CUE marks a spot. CUE goes back there, and plays from it while held'], ['TRACK knob', 'Move through the list. Push loads into the free deck'], ['LOAD TRACK', 'Load the selected track'], ['DIRECTORY', 'Switch between folders and tracks']];
+  const S = [['turn a wheel', 'Fast search through the track'], ['press LOAD TRACK', 'Wheel scratches while playing, on or off'], ['press LOOP IN or LOOP OUT', 'Half or double loop length'], ['press PITCH BEND', 'Jump 4 beats back or forward'], ['turn TRACK', 'Scroll 10 tracks at a time']], T = (a) => '<table>' + a.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + '</table>';
+  dlg('help', `<h2>What does what</h2>${T(R)}<h3>Hold DIRECTORY and\u2026</h3>${T(S)}<h3>Keyboard</h3>${T([['Q W E and A S D', 'Deck A: cue, play, sync, set cue, bend back, bend forward'], ['U I O and J K L', 'Deck B: the same'], ['1 to 4, 5 to 8', 'Hot cues of deck A and deck B. With Shift: clear'], ['Arrow keys', 'Up and down: choose a track. Left and right: crossfader'], ['Shift and left or right', 'Load into deck A or deck B']])}<h3>On the screen</h3><p>Drag knobs up and down, double-click to reset them, right-click an EQ knob to cut it. Drag music from the list or from a Windows folder onto a deck.</p><details><summary>Licences of the parts used</summary><p>libusbK, the USB library and driver, by Travis Lee Robinson (BSD). Signing code from libwdi by Pete Batard (LGPL 3, source in the source package). USB protocol and sound pacing from Ozzy by Marcel Bierling (MIT). Control numbers checked against the Mixxx mapping by gonzo-LE.</p><pre>Ozzy
+
+Copyright (c) 2025 Marcel Bierling
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+libusbK
+
+Copyright (c) 2011-2012 Travis Lee Robinson. All rights reserved.
+
+APPLICABLE FOR ALL LIBUSBK BINARIES AND SOURCE CODE UNLESS OTHERWISE
+SPECIFIED. PLEASE SEE INDIVIDUAL COMPONENTS LICENSING TERMS FOR DETAILS.
+
+NOTE: Portions of dpscat use source code from libwdi which is licensed 
+for LGPL use only. (See dpscat.c) 
+
+NOTE: libusbK-inf-wizard.exe is linked to libwdi which is licensed for 
+LGPL use only. 
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of Travis Lee Robinson nor the
+      names of its contributors may be used to endorse or promote products
+      derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS 
+IS&quot; AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED 
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A 
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL TRAVIS ROBINSON BE 
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR 
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF 
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS 
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN 
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF 
+THE POSSIBILITY OF SUCH DAMAGE.</pre></details><div class="acts"><button class="t strong" data-close>Close</button></div>`);
+}
+function welcome() {
+  if (bridge.here) { connectDialog(); return; } /* started by OmniDeck.exe: straight to the deck finder */
+  const okB = !!(window.AudioWorkletNode && navigator.requestMIDIAccess), framed = self !== top;
+  const c = dlg('hello', `<h2>OmniDeck</h2><p>Two decks, a mixer and your music, played from the Omni Control. Nothing is installed or uploaded: everything stays on this computer.</p>${!okB ? '<p class="bad">This browser cannot talk to DJ decks. Open this file in Chrome or Edge.</p>' : ''}${framed ? '<p class="bad">This is only a preview. Download the file and open it in Chrome or Edge to use your deck.</p>' : ''}<div class="acts"><button class="t strong" id="w-go">Start and connect my deck</button><button class="t" id="w-no">Start without the deck</button></div>`);
+  const go = async (con) => { $('#dlg').close(); try { await audioStart(); } catch (e) { toast('Sound could not start: ' + e.message, 6000); } if (!con) return; let ok = false; try { ok = await link.usb(false); } catch (e) { /* offered in the dialog */ } if (!ok) try { ok = await link.midi(); } catch (e) { link.log('MIDI: ' + e.name + ': ' + e.message); } if (!ok) connectDialog(); else if (cfg.checked) toast('Deck connected.', 4000); else connectDialog(); };
+  $('#w-go', c).onclick = () => go(true); $('#w-no', c).onclick = () => go(false);
+}
+
+theme(); build(); wire(); Lib.refresh(); paintLink(); requestAnimationFrame(frame); welcome();
+DB.get('kv', 'roots').then((r) => { if (r && r.length) { Lib.roots = r; Lib.pend = r.slice(); paintLib(); } });
+</script>
+</body>
+</html>
